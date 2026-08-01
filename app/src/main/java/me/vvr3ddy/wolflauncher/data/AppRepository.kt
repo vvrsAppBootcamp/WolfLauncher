@@ -36,7 +36,8 @@ class AndroidAppRepository(
                         label = activityInfo.label.toString(),
                         packageName = activityInfo.applicationInfo.packageName,
                         componentName = activityInfo.componentName,
-                        user = user
+                        user = user,
+                        systemCategory = activityInfo.applicationInfo.category
                     )
                 }
             }

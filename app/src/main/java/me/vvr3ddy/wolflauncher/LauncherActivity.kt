@@ -9,6 +9,7 @@ import androidx.activity.viewModels
 import me.vvr3ddy.wolflauncher.data.AndroidAppIconProvider
 import me.vvr3ddy.wolflauncher.data.AndroidAppLauncher
 import me.vvr3ddy.wolflauncher.data.AndroidAppRepository
+import me.vvr3ddy.wolflauncher.data.AppCategoryClassifier
 import me.vvr3ddy.wolflauncher.ui.launcher.LauncherScreen
 import me.vvr3ddy.wolflauncher.ui.launcher.LauncherViewModel
 import me.vvr3ddy.wolflauncher.ui.launcher.LauncherViewModelFactory
@@ -41,9 +42,14 @@ class LauncherActivity : ComponentActivity() {
         )
     }
 
+    private val categoryClassifier by lazy {
+        AppCategoryClassifier()
+    }
+
     private val viewModel: LauncherViewModel by viewModels {
         LauncherViewModelFactory(
-            appRepository = appRepository
+            appRepository = appRepository,
+            categoryClassifier = categoryClassifier
         )
     }
 

@@ -7,10 +7,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.vvr3ddy.wolflauncher.data.AppCategoryClassifier
 import me.vvr3ddy.wolflauncher.data.AppRepository
+import me.vvr3ddy.wolflauncher.ui.library.AppCategoryGroup
 
 class LauncherViewModel(
-    private val appRepository: AppRepository
+    private val appRepository: AppRepository,
+    private val categoryClassifier: AppCategoryClassifier
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -27,14 +30,31 @@ class LauncherViewModel(
     private fun loadApps() {
         viewModelScope.launch {
             runCatching {
-                appRepository.getInstalledApps()
+                val apps = appRepository.getInstalledApps()
                     .sortedBy { app ->
                         app.label.lowercase()
                     }
-            }.onSuccess { apps ->
+                val categoryGroups = apps
+                    .groupBy { app ->
+                        categoryClassifier.classify(app)
+                    }
+                    .map { (category, apps) ->
+                        AppCategoryGroup(
+                            category = category,
+                            apps = apps
+                        )
+                    }
+                    .sortedBy { group ->
+                        group.category.name
+                    }
+
+                apps to categoryGroups
+
+            }.onSuccess { (apps, categoryGroups) ->
                 _uiState.update {
                     it.copy(
                         apps = apps,
+                        categoryGroups = categoryGroups,
                         isLoading = false,
                         error = null
                     )

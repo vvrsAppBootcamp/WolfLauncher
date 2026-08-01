@@ -20,6 +20,7 @@ import me.vvr3ddy.wolflauncher.data.AppIconProvider
 import me.vvr3ddy.wolflauncher.data.AppLauncher
 import me.vvr3ddy.wolflauncher.domain.LauncherApp
 import me.vvr3ddy.wolflauncher.ui.home.HomePage
+import me.vvr3ddy.wolflauncher.ui.library.AppCategoryGroup
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -44,6 +45,7 @@ fun LauncherScreen(
         else -> {
             LauncherPager(
                 apps = uiState.apps,
+                groups = uiState.categoryGroups,
                 iconProvider = iconProvider,
                 appLauncher = appLauncher
             )
@@ -55,6 +57,7 @@ fun LauncherScreen(
 @Composable
 private fun LauncherPager(
     apps: List<LauncherApp>,
+    groups: List<AppCategoryGroup>,
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher
 ) {
@@ -73,7 +76,7 @@ private fun LauncherPager(
 
             1 -> {
                 AppLibraryPage(
-                    apps = apps,
+                    groups = groups,
                     iconProvider = iconProvider,
                     appLauncher = appLauncher
                 )
