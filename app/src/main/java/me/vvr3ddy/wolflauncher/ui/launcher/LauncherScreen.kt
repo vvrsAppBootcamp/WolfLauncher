@@ -44,8 +44,8 @@ fun LauncherScreen(
 
         else -> {
             LauncherPager(
-                apps = uiState.apps,
                 groups = uiState.categoryGroups,
+                recentlyInstalled = uiState.recentlyInstalled,
                 iconProvider = iconProvider,
                 appLauncher = appLauncher
             )
