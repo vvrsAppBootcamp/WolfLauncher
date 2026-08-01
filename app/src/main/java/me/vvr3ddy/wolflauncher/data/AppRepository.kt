@@ -19,27 +19,37 @@ class AndroidAppRepository(
     private val launcherApps: LauncherApps =
         context.getSystemService(LauncherApps::class.java)
 
+    private val packageManager =
+        context.packageManager
+
     override suspend fun getInstalledApps(): List<LauncherApp> =
         withContext(Dispatchers.IO) {
-
             launcherApps.profiles.flatMap { user ->
 
-                val activities =
-                    launcherApps.getActivityList(
-                        null,
-                        user
-                    )
+                launcherApps
+                    .getActivityList(null, user)
+                    .map { activityInfo ->
 
+                        val packageName =
+                            activityInfo.applicationInfo.packageName
 
-                activities.map { activityInfo ->
-                    LauncherApp(
-                        label = activityInfo.label.toString(),
-                        packageName = activityInfo.applicationInfo.packageName,
-                        componentName = activityInfo.componentName,
-                        user = user,
-                        systemCategory = activityInfo.applicationInfo.category
-                    )
-                }
+                        val packageInfo =
+                            packageManager.getPackageInfo(
+                                packageName,
+                                0
+                            )
+
+                        LauncherApp(
+                            label = activityInfo.label.toString(),
+                            packageName = packageName,
+                            componentName = activityInfo.componentName,
+                            user = user,
+                            systemCategory =
+                                activityInfo.applicationInfo.category,
+                            firstInstallTime =
+                                packageInfo.firstInstallTime
+                        )
+                    }
             }
         }
 }

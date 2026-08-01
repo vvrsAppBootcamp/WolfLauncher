@@ -23,6 +23,12 @@ class LauncherViewModel(
     val uiState: StateFlow<LauncherUiState> =
         _uiState.asStateFlow()
 
+    private companion object {
+        // Apps Installed in the last 14 days count as recently installed
+        const val RECENT_INSTALL_WINDOW_MS =
+            14L * 24 * 60 * 60 * 1000
+    }
+
     init {
         loadApps()
     }
@@ -47,14 +53,26 @@ class LauncherViewModel(
                     .sortedBy { group ->
                         group.category.name
                     }
+                val now = System.currentTimeMillis()
 
-                apps to categoryGroups
+                val recentlyInstalledApps = apps
+                    .filter { app ->
+                        now - app.firstInstallTime <= RECENT_INSTALL_WINDOW_MS
+                    }
+                    .sortedByDescending { it.firstInstallTime }
 
-            }.onSuccess { (apps, categoryGroups) ->
+                Triple(
+                    apps,
+                    categoryGroups,
+                    recentlyInstalledApps
+                )
+
+            }.onSuccess { (apps, categoryGroups, recentlyInstalledApps) ->
                 _uiState.update {
                     it.copy(
                         apps = apps,
                         categoryGroups = categoryGroups,
+                        recentlyInstalled = recentlyInstalledApps,
                         isLoading = false,
                         error = null
                     )

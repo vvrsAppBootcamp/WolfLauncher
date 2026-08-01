@@ -41,6 +41,7 @@ import me.vvr3ddy.wolflauncher.ui.library.AppCategoryGroup
 @Composable
 fun AppLibraryPage(
     groups: List<AppCategoryGroup>,
+    recentlyInstalled: List<LauncherApp>,
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher
 ) {
@@ -48,11 +49,29 @@ fun AppLibraryPage(
         columns = GridCells.Fixed(2),
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing
+            ),
         contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement =
+            Arrangement.spacedBy(12.dp),
+        verticalArrangement =
+            Arrangement.spacedBy(12.dp)
     ) {
+
+        if (recentlyInstalled.isNotEmpty()) {
+            item(
+                key = "recently-installed"
+            ) {
+                AppCollectionCard(
+                    title = "Recently Added",
+                    apps = recentlyInstalled,
+                    iconProvider = iconProvider,
+                    appLauncher = appLauncher
+                )
+            }
+        }
+
         items(
             items = groups,
             key = { group ->
@@ -106,14 +125,46 @@ fun AppGridItem(
 }
 
 @Composable
+fun AppCollectionCard(
+    title: String,
+    apps: List<LauncherApp>,
+    iconProvider: AppIconProvider,
+    appLauncher: AppLauncher
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color =
+                    MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(20.dp)
+            )
+            .padding(12.dp)
+    ) {
+        Text(
+            text = title,
+            style =
+                MaterialTheme.typography.titleMedium
+        )
+
+        Spacer(
+            modifier = Modifier.height(12.dp)
+        )
+
+        AppPreviewGrid(
+            apps = apps,
+            iconProvider = iconProvider,
+            appLauncher = appLauncher
+        )
+    }
+}
+
+@Composable
 fun AppCategoryCard(
     group: AppCategoryGroup,
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher
 ) {
-    val primaryApps = group.apps.take(3)
-    val remainingApps = group.apps.drop(3)
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -134,61 +185,79 @@ fun AppCategoryCard(
             modifier = Modifier.height(12.dp)
         )
 
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        AppPreviewGrid(
+            apps = group.apps,
+            iconProvider = iconProvider,
+            appLauncher = appLauncher
+        )
+    }
+}
+
+@Composable
+fun AppPreviewGrid(
+    apps: List<LauncherApp>,
+    iconProvider: AppIconProvider,
+    appLauncher: AppLauncher
+) {
+    val primaryApps = apps.take(3)
+    val remainingApps = apps.drop(3)
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            CategoryAppSlot(
+                app = primaryApps.getOrNull(0),
+                iconProvider = iconProvider,
+                appLauncher = appLauncher,
+                modifier = Modifier.weight(1f)
+            )
+
+            CategoryAppSlot(
+                app = primaryApps.getOrNull(1),
+                iconProvider = iconProvider,
+                appLauncher = appLauncher,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CategoryAppSlot(
+                app = primaryApps.getOrNull(2),
+                iconProvider = iconProvider,
+                appLauncher = appLauncher,
+                modifier = Modifier.weight(1f)
+            )
+
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center
             ) {
-                CategoryAppSlot(
-                    app = primaryApps.getOrNull(0),
-                    iconProvider = iconProvider,
-                    appLauncher = appLauncher,
-                    modifier = Modifier.weight(1f)
-                )
+                when {
+                    remainingApps.isEmpty() -> {
+                        Spacer(modifier = Modifier.aspectRatio(1f))
+                    }
 
-                CategoryAppSlot(
-                    app = primaryApps.getOrNull(1),
-                    iconProvider = iconProvider,
-                    appLauncher = appLauncher,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+                    remainingApps.size == 1 -> {
+                        CategoryAppSlot(
+                            app = remainingApps.first(),
+                            iconProvider = iconProvider,
+                            appLauncher = appLauncher
+                        )
+                    }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                CategoryAppSlot(
-                    app = primaryApps.getOrNull(2),
-                    iconProvider = iconProvider,
-                    appLauncher = appLauncher,
-                    modifier = Modifier.weight(1f)
-                )
-
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    when {
-                        remainingApps.isEmpty() -> Unit
-
-                        remainingApps.size == 1 -> {
-                            CategoryAppSlot(
-                                app = remainingApps.first(),
-                                iconProvider = iconProvider,
-                                appLauncher = appLauncher
-                            )
-                        }
-
-                        else -> {
-                            MiniAppCluster(
-                                apps = remainingApps,
-                                iconProvider = iconProvider,
-                                appLauncher = appLauncher
-                            )
-                        }
+                    else -> {
+                        MiniAppCluster(
+                            apps = remainingApps,
+                            iconProvider = iconProvider,
+                            appLauncher = appLauncher
+                        )
                     }
                 }
             }

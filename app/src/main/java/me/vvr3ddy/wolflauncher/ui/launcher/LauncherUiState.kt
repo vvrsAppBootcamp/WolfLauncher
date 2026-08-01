@@ -6,6 +6,7 @@ import me.vvr3ddy.wolflauncher.ui.library.AppCategoryGroup
 data class LauncherUiState(
     val apps: List<LauncherApp> = emptyList(),
     val categoryGroups: List<AppCategoryGroup> = emptyList(),
+    val recentlyInstalled: List<LauncherApp> = emptyList(),
     val isLoading: Boolean = true,
     val error: String? = null,
 )

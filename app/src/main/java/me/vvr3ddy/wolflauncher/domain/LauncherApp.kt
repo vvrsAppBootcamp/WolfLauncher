@@ -8,7 +8,8 @@ data class LauncherApp(
     val packageName: String,
     val componentName: ComponentName,
     val user: UserHandle,
-    var systemCategory: Int,
+    val systemCategory: Int,
+    val firstInstallTime: Long
 )
 
 enum class AppCategory {

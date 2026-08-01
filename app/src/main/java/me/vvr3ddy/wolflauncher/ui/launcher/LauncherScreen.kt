@@ -56,8 +56,8 @@ fun LauncherScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LauncherPager(
-    apps: List<LauncherApp>,
     groups: List<AppCategoryGroup>,
+    recentlyInstalled: List<LauncherApp>,
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher
 ) {
@@ -77,6 +77,7 @@ private fun LauncherPager(
             1 -> {
                 AppLibraryPage(
                     groups = groups,
+                    recentlyInstalled = recentlyInstalled,
                     iconProvider = iconProvider,
                     appLauncher = appLauncher
                 )
