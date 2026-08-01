@@ -27,7 +27,8 @@ import me.vvr3ddy.wolflauncher.ui.library.AppCategoryGroup
 fun LauncherScreen(
     viewModel: LauncherViewModel,
     iconProvider: AppIconProvider,
-    appLauncher: AppLauncher
+    appLauncher: AppLauncher,
+    onEnableUsageAccess: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -46,8 +47,11 @@ fun LauncherScreen(
             LauncherPager(
                 groups = uiState.categoryGroups,
                 recentlyInstalled = uiState.recentlyInstalled,
+                recentlyUsed = uiState.recentlyUsed,
+                hasUsageAccess = uiState.hasUsageAccess,
                 iconProvider = iconProvider,
-                appLauncher = appLauncher
+                appLauncher = appLauncher,
+                onEnableUsageAccess = onEnableUsageAccess
             )
         }
     }
@@ -58,8 +62,11 @@ fun LauncherScreen(
 private fun LauncherPager(
     groups: List<AppCategoryGroup>,
     recentlyInstalled: List<LauncherApp>,
+    recentlyUsed: List<LauncherApp>,
+    hasUsageAccess: Boolean,
     iconProvider: AppIconProvider,
-    appLauncher: AppLauncher
+    appLauncher: AppLauncher,
+    onEnableUsageAccess: () -> Unit
 ) {
     val pagerState = rememberPagerState(
         initialPage = 0,
@@ -78,8 +85,11 @@ private fun LauncherPager(
                 AppLibraryPage(
                     groups = groups,
                     recentlyInstalled = recentlyInstalled,
+                    recentlyUsed = recentlyUsed,
+                    hasUsageAccess = hasUsageAccess,
                     iconProvider = iconProvider,
-                    appLauncher = appLauncher
+                    appLauncher = appLauncher,
+                    onEnableUsageAccess = onEnableUsageAccess
                 )
             }
         }

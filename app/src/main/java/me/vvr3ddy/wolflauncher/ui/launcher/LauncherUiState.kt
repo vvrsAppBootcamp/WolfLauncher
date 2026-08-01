@@ -7,6 +7,10 @@ data class LauncherUiState(
     val apps: List<LauncherApp> = emptyList(),
     val categoryGroups: List<AppCategoryGroup> = emptyList(),
     val recentlyInstalled: List<LauncherApp> = emptyList(),
+    val recentlyUsed: List<LauncherApp> = emptyList(),
+
+    val hasUsageAccess: Boolean = false,
+
     val isLoading: Boolean = true,
-    val error: String? = null,
+    val error: String? = null
 )

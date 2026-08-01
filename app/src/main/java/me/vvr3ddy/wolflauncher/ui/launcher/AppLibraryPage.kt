@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
@@ -42,8 +44,11 @@ import me.vvr3ddy.wolflauncher.ui.library.AppCategoryGroup
 fun AppLibraryPage(
     groups: List<AppCategoryGroup>,
     recentlyInstalled: List<LauncherApp>,
+    recentlyUsed: List<LauncherApp>,
+    hasUsageAccess: Boolean,
     iconProvider: AppIconProvider,
-    appLauncher: AppLauncher
+    appLauncher: AppLauncher,
+    onEnableUsageAccess: () -> Unit
 ) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -58,6 +63,21 @@ fun AppLibraryPage(
         verticalArrangement =
             Arrangement.spacedBy(12.dp)
     ) {
+
+        item(key = "recently-used") {
+            if (hasUsageAccess) {
+                AppCollectionCard(
+                    title = "Recently Used",
+                    apps = recentlyUsed,
+                    iconProvider = iconProvider,
+                    appLauncher = appLauncher
+                )
+            } else {
+                UsageAccessPrompt(
+                    onEnableClick = onEnableUsageAccess
+                )
+            }
+        }
 
         if (recentlyInstalled.isNotEmpty()) {
             item(
@@ -82,6 +102,51 @@ fun AppLibraryPage(
                 group = group,
                 iconProvider = iconProvider,
                 appLauncher = appLauncher
+            )
+        }
+    }
+}
+
+@Composable
+fun UsageAccessPrompt(
+    onEnableClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(20.dp)
+            )
+            .padding(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "Recently Used",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Enable Usage Access to show recently used apps",
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onEnableClick,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier.height(32.dp)
+        ) {
+            Text(
+                text = "Enable",
+                style = MaterialTheme.typography.labelMedium
             )
         }
     }

@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import me.vvr3ddy.wolflauncher.data.AppCategoryClassifier
 import me.vvr3ddy.wolflauncher.data.AppRepository
+import me.vvr3ddy.wolflauncher.data.UsageRepository
 
 class LauncherViewModelFactory(
     private val appRepository: AppRepository,
-    private val categoryClassifier: AppCategoryClassifier
+    private val categoryClassifier: AppCategoryClassifier,
+    private val usageRepository: UsageRepository
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
@@ -16,7 +18,8 @@ class LauncherViewModelFactory(
     ): T {
         return LauncherViewModel(
             appRepository = appRepository,
-            categoryClassifier = categoryClassifier
+            categoryClassifier = categoryClassifier,
+            usageRepository = usageRepository
         ) as T
     }
 }

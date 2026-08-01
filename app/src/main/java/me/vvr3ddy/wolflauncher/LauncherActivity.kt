@@ -1,7 +1,9 @@
 package me.vvr3ddy.wolflauncher
 
 import android.app.role.RoleManager
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,6 +11,7 @@ import androidx.activity.viewModels
 import me.vvr3ddy.wolflauncher.data.AndroidAppIconProvider
 import me.vvr3ddy.wolflauncher.data.AndroidAppLauncher
 import me.vvr3ddy.wolflauncher.data.AndroidAppRepository
+import me.vvr3ddy.wolflauncher.data.AndroidUsageRepository
 import me.vvr3ddy.wolflauncher.data.AppCategoryClassifier
 import me.vvr3ddy.wolflauncher.ui.launcher.LauncherScreen
 import me.vvr3ddy.wolflauncher.ui.launcher.LauncherViewModel
@@ -46,10 +49,17 @@ class LauncherActivity : ComponentActivity() {
         AppCategoryClassifier()
     }
 
+    private val usageRepository by lazy {
+        AndroidUsageRepository(
+            applicationContext
+        )
+    }
+
     private val viewModel: LauncherViewModel by viewModels {
         LauncherViewModelFactory(
             appRepository = appRepository,
-            categoryClassifier = categoryClassifier
+            categoryClassifier = categoryClassifier,
+            usageRepository = usageRepository
         )
     }
 
@@ -60,9 +70,23 @@ class LauncherActivity : ComponentActivity() {
             LauncherScreen(
                 viewModel = viewModel,
                 iconProvider = appIconProvider,
-                appLauncher = appLauncher
+                appLauncher = appLauncher,
+                onEnableUsageAccess = {
+                    openUsageAccessSettings()
+                }
             )
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.loadApps()
+    }
+
+    private fun openUsageAccessSettings() {
+        startActivity(
+            Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
+        )
     }
 
     private fun requestHomeRoleIfNeeded() {
