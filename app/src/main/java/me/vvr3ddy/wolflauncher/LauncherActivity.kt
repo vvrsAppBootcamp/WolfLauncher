@@ -1,0 +1,77 @@
+package me.vvr3ddy.wolflauncher
+
+import android.app.role.RoleManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import me.vvr3ddy.wolflauncher.data.AndroidAppIconProvider
+import me.vvr3ddy.wolflauncher.data.AndroidAppLauncher
+import me.vvr3ddy.wolflauncher.data.AndroidAppRepository
+import me.vvr3ddy.wolflauncher.ui.launcher.LauncherScreen
+import me.vvr3ddy.wolflauncher.ui.launcher.LauncherViewModel
+import me.vvr3ddy.wolflauncher.ui.launcher.LauncherViewModelFactory
+import kotlin.jvm.java
+
+class LauncherActivity : ComponentActivity() {
+
+    private val homeRoleLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) {
+            // We'll inspect the role after returning.
+        }
+
+    private val appRepository by lazy {
+        AndroidAppRepository(
+            applicationContext
+        )
+    }
+
+    private val appIconProvider by lazy {
+        AndroidAppIconProvider(
+            applicationContext
+        )
+    }
+
+    private val appLauncher by lazy {
+        AndroidAppLauncher(
+            applicationContext
+        )
+    }
+
+    private val viewModel: LauncherViewModel by viewModels {
+        LauncherViewModelFactory(
+            appRepository = appRepository
+        )
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        requestHomeRoleIfNeeded()
+        setContent {
+            LauncherScreen(
+                viewModel = viewModel,
+                iconProvider = appIconProvider,
+                appLauncher = appLauncher
+            )
+        }
+    }
+
+    private fun requestHomeRoleIfNeeded() {
+        val roleManager =
+            getSystemService(RoleManager::class.java)
+
+        if (
+            roleManager.isRoleAvailable(RoleManager.ROLE_HOME) &&
+            !roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+        ) {
+            homeRoleLauncher.launch(
+                roleManager.createRequestRoleIntent(
+                    RoleManager.ROLE_HOME
+                )
+            )
+        }
+    }
+}
