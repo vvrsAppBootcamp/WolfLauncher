@@ -4,10 +4,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -108,6 +111,9 @@ fun AppCategoryCard(
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher
 ) {
+    val primaryApps = group.apps.take(3)
+    val remainingApps = group.apps.drop(3)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -128,27 +134,198 @@ fun AppCategoryCard(
             modifier = Modifier.height(12.dp)
         )
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            userScrollEnabled = false,
-            modifier = Modifier.height(150.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(
-                items = group.apps.take(4),
-                key = { app ->
-                    "${app.user.hashCode()}-${app.componentName.flattenToString()}"
-                }
-            ) { app ->
-                AppGridItem(
-                    app = app,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CategoryAppSlot(
+                    app = primaryApps.getOrNull(0),
                     iconProvider = iconProvider,
-                    onClick = {
-                        appLauncher.launch(app)
-                    }
+                    appLauncher = appLauncher,
+                    modifier = Modifier.weight(1f)
+                )
+
+                CategoryAppSlot(
+                    app = primaryApps.getOrNull(1),
+                    iconProvider = iconProvider,
+                    appLauncher = appLauncher,
+                    modifier = Modifier.weight(1f)
                 )
             }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CategoryAppSlot(
+                    app = primaryApps.getOrNull(2),
+                    iconProvider = iconProvider,
+                    appLauncher = appLauncher,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when {
+                        remainingApps.isEmpty() -> Unit
+
+                        remainingApps.size == 1 -> {
+                            CategoryAppSlot(
+                                app = remainingApps.first(),
+                                iconProvider = iconProvider,
+                                appLauncher = appLauncher
+                            )
+                        }
+
+                        else -> {
+                            MiniAppCluster(
+                                apps = remainingApps,
+                                iconProvider = iconProvider,
+                                appLauncher = appLauncher
+                            )
+                        }
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun CategoryAppSlot(
+    app: LauncherApp?,
+    iconProvider: AppIconProvider,
+    appLauncher: AppLauncher,
+    modifier: Modifier = Modifier
+) {
+    if (app == null) {
+        Spacer(
+            modifier = modifier
+                .aspectRatio(1f)
+        )
+        return
+    }
+
+    val iconPainter = remember(
+        app.componentName,
+        app.user
+    ) {
+        iconProvider
+            .getIcon(app)
+            .toBitmap()
+            .asImageBitmap()
+            .let(::BitmapPainter)
+    }
+
+    Box(
+        modifier = modifier
+            .aspectRatio(1f)
+            .clickable {
+                appLauncher.launch(app)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = iconPainter,
+            contentDescription = app.label,
+            modifier = Modifier.size(58.dp)
+        )
+    }
+}
+
+@Composable
+private fun MiniAppCluster(
+    apps: List<LauncherApp>,
+    iconProvider: AppIconProvider,
+    appLauncher: AppLauncher
+) {
+    val previewApps = apps.take(4)
+
+    Column(
+        modifier = Modifier
+            .aspectRatio(1f)
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            MiniAppIcon(
+                app = previewApps.getOrNull(0),
+                iconProvider = iconProvider,
+                appLauncher = appLauncher,
+                modifier = Modifier.weight(1f)
+            )
+
+            MiniAppIcon(
+                app = previewApps.getOrNull(1),
+                iconProvider = iconProvider,
+                appLauncher = appLauncher,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            MiniAppIcon(
+                app = previewApps.getOrNull(2),
+                iconProvider = iconProvider,
+                appLauncher = appLauncher,
+                modifier = Modifier.weight(1f)
+            )
+
+            MiniAppIcon(
+                app = previewApps.getOrNull(3),
+                iconProvider = iconProvider,
+                appLauncher = appLauncher,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniAppIcon(
+    app: LauncherApp?,
+    iconProvider: AppIconProvider,
+    appLauncher: AppLauncher,
+    modifier: Modifier = Modifier
+) {
+    if (app == null) {
+        Spacer(modifier = modifier)
+        return
+    }
+
+    val painter = remember(
+        app.componentName,
+        app.user
+    ) {
+        iconProvider
+            .getIcon(app)
+            .toBitmap()
+            .asImageBitmap()
+            .let(::BitmapPainter)
+    }
+
+    Box(
+        modifier = modifier
+            .clickable {
+                appLauncher.launch(app)
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painter,
+            contentDescription = app.label,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
