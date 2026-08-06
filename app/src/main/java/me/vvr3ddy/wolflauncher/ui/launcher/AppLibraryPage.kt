@@ -2,20 +2,30 @@ package me.vvr3ddy.wolflauncher.ui.launcher
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +38,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -35,11 +47,22 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,16 +70,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.core.graphics.drawable.toBitmap
 import me.vvr3ddy.wolflauncher.data.AppIconProvider
 import me.vvr3ddy.wolflauncher.data.AppLauncher
+import me.vvr3ddy.wolflauncher.domain.AppShortcut
 import me.vvr3ddy.wolflauncher.domain.LauncherApp
 import me.vvr3ddy.wolflauncher.ui.library.AppCategoryGroup
 
@@ -251,11 +279,14 @@ fun UsageAccessPrompt(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppGridItem(
     app: LauncherApp,
     iconProvider: AppIconProvider,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val iconPainter = remember(app.componentName, app.user) {
         iconProvider
@@ -266,7 +297,10 @@ fun AppGridItem(
     }
 
     Column(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = onLongClick
+        ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -456,6 +490,7 @@ fun AppPreviewGrid(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CategoryAppSlot(
     app: LauncherApp?,
@@ -482,18 +517,38 @@ private fun CategoryAppSlot(
             .let(::BitmapPainter)
     }
 
+    var showMenu by remember { mutableStateOf(false) }
+    var shortcuts by remember { mutableStateOf(emptyList<AppShortcut>()) }
+
     Box(
         modifier = modifier
             .aspectRatio(1f)
-            .clickable {
-                appLauncher.launch(app)
-            },
+            .combinedClickable(
+                onClick = {
+                    appLauncher.launch(app)
+                },
+                onLongClick = {
+                    shortcuts = appLauncher.getShortcuts(app)
+                    showMenu = true
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         Image(
             painter = iconPainter,
             contentDescription = app.label,
             modifier = Modifier.size(58.dp)
+        )
+
+        CompactAppContextMenu(
+            expanded = showMenu,
+            shortcuts = shortcuts,
+            onDismiss = { showMenu = false },
+            onShortcutClick = { shortcut ->
+                appLauncher.launchShortcut(app, shortcut.id)
+            },
+            onAppInfo = { appLauncher.openAppInfo(app) },
+            onUninstall = { appLauncher.uninstallApp(app) }
         )
     }
 }
@@ -601,7 +656,7 @@ private fun MiniAppIcon(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun AppFolderOverlay(
     title: String,
@@ -624,8 +679,10 @@ fun AppFolderOverlay(
     ) {
         with(sharedTransitionScope) {
             Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .padding(24.dp)
+                    .padding(horizontal = 24.dp, vertical = 48.dp)
+                    .widthIn(max = 480.dp)
                     .sharedElement(
                         rememberSharedContentState(key = "cluster-$transitionKey"),
                         animatedVisibilityScope = animatedVisibilityScope
@@ -635,8 +692,7 @@ fun AppFolderOverlay(
                         shape = RoundedCornerShape(28.dp)
                     )
                     .clickable(enabled = false) { } // Prevent dismiss on click inside
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(24.dp),
             ) {
                 Text(
                     text = title,
@@ -654,7 +710,6 @@ fun AppFolderOverlay(
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
-                            .fillMaxWidth()
                             .fillMaxHeight(0.6f)
                     ) { page ->
                         val pageApps = apps.drop(page * appsPerPage).take(appsPerPage)
@@ -665,7 +720,11 @@ fun AppFolderOverlay(
                         )
                     }
                 } else {
-                    Box(modifier = Modifier.fillMaxHeight(0.6f)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight(0.6f),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
                         FolderPageGrid(
                             apps = apps,
                             iconProvider = iconProvider,
@@ -679,6 +738,144 @@ fun AppFolderOverlay(
 }
 
 @Composable
+fun CompactAppContextMenu(
+    expanded: Boolean,
+    shortcuts: List<AppShortcut>,
+    onDismiss: () -> Unit,
+    onShortcutClick: (AppShortcut) -> Unit,
+    onAppInfo: () -> Unit,
+    onUninstall: () -> Unit
+) {
+    if (expanded) {
+        Popup(
+            onDismissRequest = onDismiss,
+            properties = PopupProperties(focusable = true)
+        ) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn(spring(stiffness = Spring.StiffnessLow)) +
+                        scaleIn(
+                            spring(stiffness = Spring.StiffnessLow, dampingRatio = 0.7f),
+                            initialScale = 0.8f,
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        ),
+                exit = fadeOut() + scaleOut(targetScale = 0.8f, transformOrigin = TransformOrigin(0f, 0f))
+            ) {
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = 6.dp,
+                    shadowElevation = 8.dp,
+                    modifier = Modifier
+                        .width(IntrinsicSize.Max)
+                        .padding(vertical = 8.dp)
+                ) {
+                    Column(modifier = Modifier.width(IntrinsicSize.Max)) {
+                        if (shortcuts.isNotEmpty()) {
+                            shortcuts.forEach { shortcut ->
+                                CompactMenuItem(
+                                    text = shortcut.label,
+                                    icon = {
+                                        shortcut.icon?.let { icon ->
+                                            Image(
+                                                painter = BitmapPainter(icon.toBitmap().asImageBitmap()),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        onShortcutClick(shortcut)
+                                        onDismiss()
+                                    }
+                                )
+                            }
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 4.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+                        }
+
+                        CompactMenuItem(
+                            text = "Add to Home",
+                            icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                            onClick = { onDismiss() }
+                        )
+                        CompactMenuItem(
+                            text = "Pause App",
+                            icon = { Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                            onClick = { onDismiss() }
+                        )
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        )
+
+                        CompactMenuItem(
+                            text = "App Info",
+                            icon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                onAppInfo()
+                                onDismiss()
+                            }
+                        )
+                        CompactMenuItem(
+                            text = "Uninstall",
+                            icon = {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            onClick = {
+                                onUninstall()
+                                onDismiss()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactMenuItem(
+    text: String,
+    icon: @Composable (() -> Unit)? = null,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(40.dp)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(),
+                onClick = onClick
+            )
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (icon != null) {
+            Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                icon()
+            }
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 private fun FolderPageGrid(
     apps: List<LauncherApp>,
     iconProvider: AppIconProvider,
@@ -686,16 +883,37 @@ private fun FolderPageGrid(
 ) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(4),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxHeight()
     ) {
         items(apps) { app ->
-            AppGridItem(
-                app = app,
-                iconProvider = iconProvider,
-                onClick = { appLauncher.launch(app) }
-            )
+            var showMenu by remember { mutableStateOf(false) }
+            var shortcuts by remember { mutableStateOf(emptyList<AppShortcut>()) }
+
+            Box {
+                AppGridItem(
+                    app = app,
+                    iconProvider = iconProvider,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { appLauncher.launch(app) },
+                    onLongClick = {
+                        shortcuts = appLauncher.getShortcuts(app)
+                        showMenu = true
+                    }
+                )
+
+                CompactAppContextMenu(
+                    expanded = showMenu,
+                    shortcuts = shortcuts,
+                    onDismiss = { showMenu = false },
+                    onShortcutClick = { shortcut ->
+                        appLauncher.launchShortcut(app, shortcut.id)
+                    },
+                    onAppInfo = { appLauncher.openAppInfo(app) },
+                    onUninstall = { appLauncher.uninstallApp(app) }
+                )
+            }
         }
     }
 }
