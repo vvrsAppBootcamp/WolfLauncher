@@ -80,12 +80,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -124,8 +130,8 @@ fun AppLibraryPage(
         AnimatedContent(
             targetState = expandedFolder,
             transitionSpec = {
-                fadeIn(animationSpec = tween(300)) togetherWith
-                        fadeOut(animationSpec = tween(300))
+                fadeIn(animationSpec = spring(stiffness = Spring.StiffnessLow)) togetherWith
+                        fadeOut(animationSpec = spring(stiffness = Spring.StiffnessLow))
             },
             label = "folder_expansion"
         ) { targetFolder ->
@@ -406,10 +412,12 @@ fun AppGridItem(
     }
 
     Column(
-        modifier = modifier.combinedClickable(
-            onClick = onClick,
-            onLongClick = onLongClick
-        ),
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -642,10 +650,17 @@ private fun CategoryAppSlot(
 
     var showMenu by remember { mutableStateOf(false) }
     var shortcuts by remember { mutableStateOf(emptyList<AppShortcut>()) }
+    var isAbove by remember { mutableStateOf(true) }
 
     Box(
         modifier = modifier
             .aspectRatio(1f)
+            .onGloballyPositioned { coords ->
+                val windowY = coords.positionInWindow().y
+                val screenHeight = coords.parentLayoutCoordinates?.size?.height ?: 2000
+                isAbove = windowY > (screenHeight / 2)
+            }
+            .clip(androidx.compose.foundation.shape.CircleShape)
             .combinedClickable(
                 onClick = {
                     appLauncher.launch(app)
@@ -666,6 +681,7 @@ private fun CategoryAppSlot(
         CompactAppContextMenu(
             expanded = showMenu,
             shortcuts = shortcuts,
+            isAbove = isAbove,
             onDismiss = { showMenu = false },
             onShortcutClick = { shortcut ->
                 appLauncher.launchShortcut(app, shortcut.id)
@@ -865,25 +881,47 @@ fun AppFolderOverlay(
 fun CompactAppContextMenu(
     expanded: Boolean,
     shortcuts: List<AppShortcut>,
+    isAbove: Boolean,
     onDismiss: () -> Unit,
     onShortcutClick: (AppShortcut) -> Unit,
     onAppInfo: () -> Unit,
     onUninstall: () -> Unit
 ) {
     if (expanded) {
+        val transformOrigin = if (isAbove) TransformOrigin(0.5f, 1f) else TransformOrigin(0.5f, 0f)
+        val alignment = if (isAbove) Alignment.TopCenter else Alignment.BottomCenter
+        var menuSize by remember { mutableStateOf(IntSize.Zero) }
+        
+        // If above, offset by full height upwards. If below, offset by 0 (Popup TopCenter anchors to Box BottomCenter)
+        // Wait, if alignment is BottomCenter, Popup bottom is at parent bottom. 
+        // Let's use TopCenter alignment consistently and just vary the offset.
+        
+        val yOffsetPx = if (isAbove) {
+            -(menuSize.height + 20) // 20px gap
+        } else {
+            20 // 20px gap below
+        }
+
         Popup(
             onDismissRequest = onDismiss,
+            alignment = Alignment.TopCenter,
+            offset = IntOffset(0, yOffsetPx),
             properties = PopupProperties(focusable = true)
         ) {
             AnimatedVisibility(
                 visible = expanded,
                 enter = fadeIn(spring(stiffness = Spring.StiffnessLow)) +
                         scaleIn(
-                            spring(stiffness = Spring.StiffnessLow, dampingRatio = 0.7f),
+                            spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
                             initialScale = 0.8f,
-                            transformOrigin = TransformOrigin(0f, 0f)
+                            transformOrigin = transformOrigin
                         ),
-                exit = fadeOut() + scaleOut(targetScale = 0.8f, transformOrigin = TransformOrigin(0f, 0f))
+                exit = fadeOut(spring(stiffness = Spring.StiffnessLow)) + 
+                        scaleOut(
+                            spring(stiffness = Spring.StiffnessLow),
+                            targetScale = 0.8f, 
+                            transformOrigin = transformOrigin
+                        )
             ) {
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -893,6 +931,7 @@ fun CompactAppContextMenu(
                     modifier = Modifier
                         .width(IntrinsicSize.Max)
                         .padding(vertical = 8.dp)
+                        .onSizeChanged { menuSize = it }
                 ) {
                     Column(modifier = Modifier.width(IntrinsicSize.Max)) {
                         if (shortcuts.isNotEmpty()) {
@@ -967,7 +1006,7 @@ fun CompactAppContextMenu(
 }
 
 @Composable
-private fun CompactMenuItem(
+fun CompactMenuItem(
     text: String,
     icon: @Composable (() -> Unit)? = null,
     onClick: () -> Unit
@@ -1014,8 +1053,13 @@ private fun FolderPageGrid(
         items(apps) { app ->
             var showMenu by remember { mutableStateOf(false) }
             var shortcuts by remember { mutableStateOf(emptyList<AppShortcut>()) }
+            var isAbove by remember { mutableStateOf(true) }
 
-            Box {
+            Box(modifier = Modifier.onGloballyPositioned { coords ->
+                val windowY = coords.positionInWindow().y
+                val screenHeight = coords.parentLayoutCoordinates?.size?.height ?: 2000
+                isAbove = windowY > (screenHeight / 2)
+            }) {
                 AppGridItem(
                     app = app,
                     iconProvider = iconProvider,
@@ -1032,6 +1076,7 @@ private fun FolderPageGrid(
                 CompactAppContextMenu(
                     expanded = showMenu,
                     shortcuts = shortcuts,
+                    isAbove = isAbove,
                     onDismiss = { showMenu = false },
                     onShortcutClick = { shortcut ->
                         appLauncher.launchShortcut(app, shortcut.id)

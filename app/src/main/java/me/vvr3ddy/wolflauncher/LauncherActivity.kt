@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import me.vvr3ddy.wolflauncher.data.AndroidAppIconProvider
 import me.vvr3ddy.wolflauncher.data.AndroidAppLauncher
 import me.vvr3ddy.wolflauncher.data.AndroidAppRepository
+import me.vvr3ddy.wolflauncher.data.AndroidSettingsRepository
 import me.vvr3ddy.wolflauncher.data.AndroidUsageRepository
 import me.vvr3ddy.wolflauncher.data.AppCategoryClassifier
 import me.vvr3ddy.wolflauncher.ui.launcher.LauncherScreen
@@ -61,11 +62,18 @@ class LauncherActivity : ComponentActivity() {
         )
     }
 
+    private val settingsRepository by lazy {
+        AndroidSettingsRepository(
+            applicationContext
+        )
+    }
+
     private val viewModel: LauncherViewModel by viewModels {
         LauncherViewModelFactory(
             appRepository = appRepository,
             categoryClassifier = categoryClassifier,
-            usageRepository = usageRepository
+            usageRepository = usageRepository,
+            settingsRepository = settingsRepository
         )
     }
 

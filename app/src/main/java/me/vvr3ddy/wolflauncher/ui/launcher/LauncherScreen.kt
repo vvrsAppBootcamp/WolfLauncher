@@ -134,6 +134,9 @@ fun LauncherScreen(
                     groups = uiState.filteredCategoryGroups,
                     recentlyInstalled = uiState.recentlyInstalled,
                     recentlyUsed = uiState.recentlyUsed,
+                    dockApps = uiState.dockApps,
+                    dockStyle = uiState.dockStyle,
+                    onCycleDockStyle = viewModel::cycleDockStyle,
                     hasUsageAccess = uiState.hasUsageAccess,
                     iconProvider = iconProvider,
                     appLauncher = appLauncher,
@@ -154,6 +157,9 @@ private fun LauncherPager(
     groups: List<AppCategoryGroup>,
     recentlyInstalled: List<LauncherApp>,
     recentlyUsed: List<LauncherApp>,
+    dockApps: List<LauncherApp>,
+    dockStyle: me.vvr3ddy.wolflauncher.domain.DockStyle,
+    onCycleDockStyle: () -> Unit,
     hasUsageAccess: Boolean,
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher,
@@ -173,7 +179,13 @@ private fun LauncherPager(
     ) { page ->
         when (page) {
             0 -> {
-                HomePage()
+                HomePage(
+                    dockApps = dockApps,
+                    dockStyle = dockStyle,
+                    iconProvider = iconProvider,
+                    appLauncher = appLauncher,
+                    onCycleDockStyle = onCycleDockStyle
+                )
             }
 
             1 -> {
