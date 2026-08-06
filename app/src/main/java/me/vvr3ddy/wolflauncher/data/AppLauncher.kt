@@ -13,6 +13,7 @@ interface AppLauncher {
     fun uninstallApp(app: LauncherApp)
     fun getShortcuts(app: LauncherApp): List<AppShortcut>
     fun launchShortcut(app: LauncherApp, shortcutId: String)
+    fun launchSearch(): Boolean
 }
 
 class AndroidAppLauncher(
@@ -76,6 +77,23 @@ class AndroidAppLauncher(
 
     override fun launchShortcut(app: LauncherApp, shortcutId: String) {
         launcherApps.startShortcut(app.packageName, shortcutId, null, null, app.user)
+    }
+
+    override fun launchSearch(): Boolean {
+        val intent = android.content.Intent(android.content.Intent.ACTION_WEB_SEARCH).apply {
+            setPackage("com.google.android.googlequicksearchbox")
+            addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return try {
+            if (intent.resolveActivity(context.packageManager) != null) {
+                context.startActivity(intent)
+                true
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            false
+        }
     }
 }
 

@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import me.vvr3ddy.wolflauncher.data.AppIconProvider
 import me.vvr3ddy.wolflauncher.data.AppLauncher
 import me.vvr3ddy.wolflauncher.domain.LauncherApp
@@ -166,6 +168,7 @@ private fun LauncherPager(
     onEnableUsageAccess: () -> Unit
 ) {
     val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
 
     HorizontalPager(
         state = pagerState,
@@ -180,11 +183,20 @@ private fun LauncherPager(
         when (page) {
             0 -> {
                 HomePage(
+                    pagerState = pagerState,
+                    isDarkWallpaper = isDarkWallpaper,
                     dockApps = dockApps,
                     dockStyle = dockStyle,
                     iconProvider = iconProvider,
                     appLauncher = appLauncher,
-                    onCycleDockStyle = onCycleDockStyle
+                    onCycleDockStyle = onCycleDockStyle,
+                    onSearchClick = {
+                        if (!appLauncher.launchSearch()) {
+                            scope.launch {
+                                pagerState.animateScrollToPage(1)
+                            }
+                        }
+                    }
                 )
             }
 
