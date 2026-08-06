@@ -18,7 +18,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,22 +41,30 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -100,13 +107,16 @@ data class FolderState(
 @Composable
 fun AppLibraryPage(
     isDarkWallpaper: Boolean,
+    searchQuery: String,
+    onSearchQueryChanged: (String) -> Unit,
     groups: List<AppCategoryGroup>,
     recentlyInstalled: List<LauncherApp>,
     recentlyUsed: List<LauncherApp>,
     hasUsageAccess: Boolean,
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher,
-    onEnableUsageAccess: () -> Unit
+    onEnableUsageAccess: () -> Unit,
+    gridState: LazyGridState = rememberLazyGridState()
 ) {
     var expandedFolder by remember { mutableStateOf<FolderState?>(null) }
 
@@ -122,6 +132,8 @@ fun AppLibraryPage(
             if (targetFolder == null) {
                 MainLibraryGrid(
                     isDarkWallpaper = isDarkWallpaper,
+                    searchQuery = searchQuery,
+                    onSearchQueryChanged = onSearchQueryChanged,
                     groups = groups,
                     recentlyInstalled = recentlyInstalled,
                     recentlyUsed = recentlyUsed,
@@ -131,7 +143,8 @@ fun AppLibraryPage(
                     onEnableUsageAccess = onEnableUsageAccess,
                     sharedTransitionScope = this@SharedTransitionLayout,
                     animatedVisibilityScope = this@AnimatedContent,
-                    onExpandFolder = { expandedFolder = it }
+                    onExpandFolder = { expandedFolder = it },
+                    gridState = gridState
                 )
             } else {
                 AppFolderOverlay(
@@ -153,6 +166,8 @@ fun AppLibraryPage(
 @Composable
 private fun MainLibraryGrid(
     isDarkWallpaper: Boolean,
+    searchQuery: String,
+    onSearchQueryChanged: (String) -> Unit,
     groups: List<AppCategoryGroup>,
     recentlyInstalled: List<LauncherApp>,
     recentlyUsed: List<LauncherApp>,
@@ -162,9 +177,11 @@ private fun MainLibraryGrid(
     onEnableUsageAccess: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
-    onExpandFolder: (FolderState) -> Unit
+    onExpandFolder: (FolderState) -> Unit,
+    gridState: LazyGridState
 ) {
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Adaptive(minSize = 180.dp),
         modifier = Modifier
             .fillMaxSize()
@@ -177,45 +194,57 @@ private fun MainLibraryGrid(
         verticalArrangement =
             Arrangement.spacedBy(12.dp)
     ) {
-
-        item(key = "recently-used") {
-            if (hasUsageAccess) {
-                AppCollectionCard(
-                    title = "Recently Used",
-                    isDarkWallpaper = isDarkWallpaper,
-                    apps = recentlyUsed,
-                    iconProvider = iconProvider,
-                    appLauncher = appLauncher,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                    onExpand = { 
-                        onExpandFolder(FolderState("Recently Used", recentlyUsed, "Recently Used"))
-                    }
-                )
-            } else {
-                UsageAccessPrompt(
-                    isDarkWallpaper = isDarkWallpaper,
-                    onEnableClick = onEnableUsageAccess
-                )
-            }
+        item(key = "search-bar", span = { GridItemSpan(maxLineSpan) }) {
+            DrawerSearchBar(
+                query = searchQuery,
+                onQueryChange = onSearchQueryChanged,
+                isDarkWallpaper = isDarkWallpaper,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+            )
         }
 
-        if (recentlyInstalled.isNotEmpty()) {
-            item(
-                key = "recently-installed"
-            ) {
-                AppCollectionCard(
-                    title = "Recently Added",
-                    isDarkWallpaper = isDarkWallpaper,
-                    apps = recentlyInstalled,
-                    iconProvider = iconProvider,
-                    appLauncher = appLauncher,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                    onExpand = {
-                        onExpandFolder(FolderState("Recently Added", recentlyInstalled, "Recently Added"))
-                    }
-                )
+        if (searchQuery.isBlank()) {
+            item(key = "recently-used") {
+                if (hasUsageAccess) {
+                    AppCollectionCard(
+                        title = "Recently Used",
+                        isDarkWallpaper = isDarkWallpaper,
+                        apps = recentlyUsed,
+                        iconProvider = iconProvider,
+                        appLauncher = appLauncher,
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        onExpand = { 
+                            onExpandFolder(FolderState("Recently Used", recentlyUsed, "Recently Used"))
+                        }
+                    )
+                } else {
+                    UsageAccessPrompt(
+                        isDarkWallpaper = isDarkWallpaper,
+                        onEnableClick = onEnableUsageAccess
+                    )
+                }
+            }
+
+            if (recentlyInstalled.isNotEmpty()) {
+                item(
+                    key = "recently-installed"
+                ) {
+                    AppCollectionCard(
+                        title = "Recently Added",
+                        isDarkWallpaper = isDarkWallpaper,
+                        apps = recentlyInstalled,
+                        iconProvider = iconProvider,
+                        appLauncher = appLauncher,
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        onExpand = {
+                            onExpandFolder(FolderState("Recently Added", recentlyInstalled, "Recently Added"))
+                        }
+                    )
+                }
             }
         }
 
@@ -241,6 +270,60 @@ private fun MainLibraryGrid(
             )
         }
     }
+}
+
+@Composable
+fun DrawerSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    isDarkWallpaper: Boolean,
+    modifier: Modifier = Modifier
+) {
+    TextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier
+            .background(
+                color = (if (isDarkWallpaper) Color.White else Color.Black).copy(alpha = 0.1f),
+                shape = RoundedCornerShape(24.dp)
+            ),
+        placeholder = { 
+            Text(
+                "Search apps...", 
+                color = (if (isDarkWallpaper) Color.White else Color.Black).copy(alpha = 0.6f)
+            ) 
+        },
+        leadingIcon = { 
+            Icon(
+                Icons.Default.Search, 
+                contentDescription = null,
+                tint = (if (isDarkWallpaper) Color.White else Color.Black).copy(alpha = 0.6f)
+            ) 
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        Icons.Default.Close, 
+                        contentDescription = "Clear search",
+                        tint = (if (isDarkWallpaper) Color.White else Color.Black).copy(alpha = 0.6f)
+                    )
+                }
+            }
+        },
+        shape = RoundedCornerShape(24.dp),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            cursorColor = if (isDarkWallpaper) Color.White else Color.Black,
+            focusedTextColor = if (isDarkWallpaper) Color.White else Color.Black,
+            unfocusedTextColor = if (isDarkWallpaper) Color.White else Color.Black
+        ),
+        singleLine = true
+    )
 }
 
 @Composable
@@ -299,7 +382,8 @@ fun AppGridItem(
     isDarkWallpaper: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    textColor: Color = Color.Unspecified
 ) {
     val iconPainter = remember(app.componentName, app.user) {
         iconProvider
@@ -309,8 +393,17 @@ fun AppGridItem(
             .let(::BitmapPainter)
     }
 
-    val textColor = if (isDarkWallpaper) Color.White else Color.Black
-    val shadowColor = if (isDarkWallpaper) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.5f)
+    val finalTextColor = if (textColor != Color.Unspecified) {
+        textColor
+    } else {
+        if (isDarkWallpaper) Color.White else Color.Black
+    }
+
+    val shadowColor = if (textColor != Color.Unspecified) {
+        Color.Transparent
+    } else {
+        if (isDarkWallpaper) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.5f)
+    }
 
     Column(
         modifier = modifier.combinedClickable(
@@ -332,13 +425,15 @@ fun AppGridItem(
 
         Text(
             text = app.label,
-            color = textColor,
+            color = finalTextColor,
             style = MaterialTheme.typography.bodySmall.copy(
-                shadow = Shadow(
-                    color = shadowColor,
-                    offset = Offset(1f, 1f),
-                    blurRadius = 3f
-                )
+                shadow = if (shadowColor != Color.Transparent) {
+                    Shadow(
+                        color = shadowColor,
+                        offset = Offset(1f, 1f),
+                        blurRadius = 3f
+                    )
+                } else null
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -924,7 +1019,8 @@ private fun FolderPageGrid(
                 AppGridItem(
                     app = app,
                     iconProvider = iconProvider,
-                    isDarkWallpaper = false, // Folders have opaque background, use dark text for contrast
+                    isDarkWallpaper = false,
+                    textColor = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { appLauncher.launch(app) },
                     onLongClick = {

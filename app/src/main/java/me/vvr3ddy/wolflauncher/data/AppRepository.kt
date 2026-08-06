@@ -39,6 +39,9 @@ class AndroidAppRepository(
                                 0
                             )
 
+                        val isSystemApp =
+                            (activityInfo.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+
                         LauncherApp(
                             label = activityInfo.label.toString(),
                             packageName = packageName,
@@ -47,7 +50,8 @@ class AndroidAppRepository(
                             systemCategory =
                                 activityInfo.applicationInfo.category,
                             firstInstallTime =
-                                packageInfo.firstInstallTime
+                                packageInfo.firstInstallTime,
+                            isSystemApp = isSystemApp
                         )
                     }
             }

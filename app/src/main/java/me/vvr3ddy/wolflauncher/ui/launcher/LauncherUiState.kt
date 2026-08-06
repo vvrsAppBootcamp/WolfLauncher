@@ -11,6 +11,9 @@ data class LauncherUiState(
 
     val hasUsageAccess: Boolean = false,
 
+    val searchQuery: String = "",
+    val filteredCategoryGroups: List<AppCategoryGroup> = emptyList(),
+
     val isLoading: Boolean = true,
     val error: String? = null
 )

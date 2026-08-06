@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
@@ -128,7 +129,9 @@ fun LauncherScreen(
                 LauncherPager(
                     pagerState = pagerState,
                     isDarkWallpaper = isDarkWallpaper,
-                    groups = uiState.categoryGroups,
+                    searchQuery = uiState.searchQuery,
+                    onSearchQueryChanged = viewModel::onSearchQueryChanged,
+                    groups = uiState.filteredCategoryGroups,
                     recentlyInstalled = uiState.recentlyInstalled,
                     recentlyUsed = uiState.recentlyUsed,
                     hasUsageAccess = uiState.hasUsageAccess,
@@ -146,6 +149,8 @@ fun LauncherScreen(
 private fun LauncherPager(
     pagerState: androidx.compose.foundation.pager.PagerState,
     isDarkWallpaper: Boolean,
+    searchQuery: String,
+    onSearchQueryChanged: (String) -> Unit,
     groups: List<AppCategoryGroup>,
     recentlyInstalled: List<LauncherApp>,
     recentlyUsed: List<LauncherApp>,
@@ -154,6 +159,8 @@ private fun LauncherPager(
     appLauncher: AppLauncher,
     onEnableUsageAccess: () -> Unit
 ) {
+    val gridState = rememberLazyGridState()
+
     HorizontalPager(
         state = pagerState,
         modifier = Modifier
@@ -172,13 +179,16 @@ private fun LauncherPager(
             1 -> {
                 AppLibraryPage(
                     isDarkWallpaper = isDarkWallpaper,
+                    searchQuery = searchQuery,
+                    onSearchQueryChanged = onSearchQueryChanged,
                     groups = groups,
                     recentlyInstalled = recentlyInstalled,
                     recentlyUsed = recentlyUsed,
                     hasUsageAccess = hasUsageAccess,
                     iconProvider = iconProvider,
                     appLauncher = appLauncher,
-                    onEnableUsageAccess = onEnableUsageAccess
+                    onEnableUsageAccess = onEnableUsageAccess,
+                    gridState = gridState
                 )
             }
         }

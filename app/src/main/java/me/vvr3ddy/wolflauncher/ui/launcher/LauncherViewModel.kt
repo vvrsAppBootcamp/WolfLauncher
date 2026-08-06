@@ -72,7 +72,7 @@ class LauncherViewModel(
 
                 val recentlyInstalled = apps
                     .filter { app ->
-                        now - app.firstInstallTime <= RECENT_INSTALL_WINDOW_MS
+                        !app.isSystemApp && (now - app.firstInstallTime <= RECENT_INSTALL_WINDOW_MS)
                     }
                     .sortedByDescending { it.firstInstallTime }
 
@@ -100,6 +100,7 @@ class LauncherViewModel(
                     it.copy(
                         apps = apps,
                         categoryGroups = categoryGroups,
+                        filteredCategoryGroups = categoryGroups,
                         recentlyInstalled = recentlyInstalled,
                         recentlyUsed = recentlyUsed,
                         hasUsageAccess = hasUsageAccess,
@@ -117,6 +118,29 @@ class LauncherViewModel(
                     )
                 }
             }
+        }
+    }
+
+    fun onSearchQueryChanged(query: String) {
+        _uiState.update { state ->
+            val filtered = if (query.isBlank()) {
+                state.categoryGroups
+            } else {
+                state.categoryGroups.mapNotNull { group ->
+                    val filteredApps = group.apps.filter { app ->
+                        app.label.contains(query, ignoreCase = true)
+                    }
+                    if (filteredApps.isNotEmpty()) {
+                        group.copy(apps = filteredApps)
+                    } else {
+                        null
+                    }
+                }
+            }
+            state.copy(
+                searchQuery = query,
+                filteredCategoryGroups = filtered
+            )
         }
     }
 }
