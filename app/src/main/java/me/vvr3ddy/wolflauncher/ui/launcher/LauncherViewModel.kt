@@ -44,11 +44,16 @@ class LauncherViewModel(
         Log.i("WolfVM", "loadApps() called")
         viewModelScope.launch {
             runCatching {
-                val apps = appRepository.getInstalledApps()
+                val launcherPackage = usageRepository.getLauncherPackageName()
+                val allApps = appRepository.getInstalledApps()
+                
+                val apps = allApps
+                    .filterNot { it.packageName == launcherPackage }
                     .sortedBy { app ->
                         app.label.lowercase()
                     }
-                Log.d("WolfVM", "Total installed apps: ${apps.size}")
+                
+                Log.d("WolfVM", "Total installed apps: ${allApps.size}, shown: ${apps.size}")
 
                 val categoryGroups = apps
                     .groupBy { app ->
@@ -79,12 +84,9 @@ class LauncherViewModel(
                     )
 
                     val appsByPackage = apps.groupBy { it.packageName }
-                    val launcherPackage = usageRepository.getLauncherPackageName()
 
                     val matched = usage.flatMap { appUsage ->
                         appsByPackage[appUsage.packageName].orEmpty()
-                    }.filterNot {
-                        it.packageName == launcherPackage
                     }.take(8)
 
                     Log.i("WolfVM", "Matched ${matched.size} recently used apps")

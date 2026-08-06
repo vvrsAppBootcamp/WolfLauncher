@@ -1,5 +1,15 @@
 package me.vvr3ddy.wolflauncher.ui.launcher
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,25 +32,41 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import me.vvr3ddy.wolflauncher.data.AppIconProvider
 import me.vvr3ddy.wolflauncher.data.AppLauncher
 import me.vvr3ddy.wolflauncher.domain.LauncherApp
 import me.vvr3ddy.wolflauncher.ui.library.AppCategoryGroup
 
+data class FolderState(
+    val title: String,
+    val apps: List<LauncherApp>,
+    val key: String
+)
+
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppLibraryPage(
     groups: List<AppCategoryGroup>,
@@ -49,6 +76,60 @@ fun AppLibraryPage(
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher,
     onEnableUsageAccess: () -> Unit
+) {
+    var expandedFolder by remember { mutableStateOf<FolderState?>(null) }
+
+    SharedTransitionLayout {
+        AnimatedContent(
+            targetState = expandedFolder,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(300)) togetherWith
+                        fadeOut(animationSpec = tween(300))
+            },
+            label = "folder_expansion"
+        ) { targetFolder ->
+            if (targetFolder == null) {
+                MainLibraryGrid(
+                    groups = groups,
+                    recentlyInstalled = recentlyInstalled,
+                    recentlyUsed = recentlyUsed,
+                    hasUsageAccess = hasUsageAccess,
+                    iconProvider = iconProvider,
+                    appLauncher = appLauncher,
+                    onEnableUsageAccess = onEnableUsageAccess,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this@AnimatedContent,
+                    onExpandFolder = { expandedFolder = it }
+                )
+            } else {
+                AppFolderOverlay(
+                    title = targetFolder.title,
+                    apps = targetFolder.apps,
+                    transitionKey = targetFolder.key,
+                    iconProvider = iconProvider,
+                    appLauncher = appLauncher,
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    animatedVisibilityScope = this@AnimatedContent,
+                    onDismiss = { expandedFolder = null }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun MainLibraryGrid(
+    groups: List<AppCategoryGroup>,
+    recentlyInstalled: List<LauncherApp>,
+    recentlyUsed: List<LauncherApp>,
+    hasUsageAccess: Boolean,
+    iconProvider: AppIconProvider,
+    appLauncher: AppLauncher,
+    onEnableUsageAccess: () -> Unit,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    onExpandFolder: (FolderState) -> Unit
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 180.dp),
@@ -70,7 +151,12 @@ fun AppLibraryPage(
                     title = "Recently Used",
                     apps = recentlyUsed,
                     iconProvider = iconProvider,
-                    appLauncher = appLauncher
+                    appLauncher = appLauncher,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    onExpand = { 
+                        onExpandFolder(FolderState("Recently Used", recentlyUsed, "Recently Used"))
+                    }
                 )
             } else {
                 UsageAccessPrompt(
@@ -87,7 +173,12 @@ fun AppLibraryPage(
                     title = "Recently Added",
                     apps = recentlyInstalled,
                     iconProvider = iconProvider,
-                    appLauncher = appLauncher
+                    appLauncher = appLauncher,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    onExpand = {
+                        onExpandFolder(FolderState("Recently Added", recentlyInstalled, "Recently Added"))
+                    }
                 )
             }
         }
@@ -101,7 +192,15 @@ fun AppLibraryPage(
             AppCategoryCard(
                 group = group,
                 iconProvider = iconProvider,
-                appLauncher = appLauncher
+                appLauncher = appLauncher,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope,
+                onExpand = { 
+                    val title = group.category.name
+                        .lowercase()
+                        .replaceFirstChar { it.uppercase() }
+                    onExpandFolder(FolderState(title, group.apps, group.category.name))
+                }
             )
         }
     }
@@ -189,12 +288,16 @@ fun AppGridItem(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppCollectionCard(
     title: String,
     apps: List<LauncherApp>,
     iconProvider: AppIconProvider,
-    appLauncher: AppLauncher
+    appLauncher: AppLauncher,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    onExpand: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -215,6 +318,10 @@ fun AppCollectionCard(
             apps = apps,
             iconProvider = iconProvider,
             appLauncher = appLauncher,
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope,
+            onExpandCluster = onExpand,
+            clusterKey = title,
             modifier = Modifier.background(
                 color =
                     MaterialTheme.colorScheme.surfaceVariant,
@@ -224,11 +331,15 @@ fun AppCollectionCard(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppCategoryCard(
     group: AppCategoryGroup,
     iconProvider: AppIconProvider,
-    appLauncher: AppLauncher
+    appLauncher: AppLauncher,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    onExpand: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -250,6 +361,10 @@ fun AppCategoryCard(
             apps = group.apps,
             iconProvider = iconProvider,
             appLauncher = appLauncher,
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope,
+            onExpandCluster = onExpand,
+            clusterKey = group.category.name,
             modifier = Modifier.background(
                 color =
                     MaterialTheme.colorScheme.surfaceVariant,
@@ -259,11 +374,16 @@ fun AppCategoryCard(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppPreviewGrid(
     apps: List<LauncherApp>,
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    onExpandCluster: (() -> Unit)? = null,
+    clusterKey: String? = null,
     modifier: Modifier = Modifier
 ) {
     val primaryApps = apps.take(3)
@@ -324,7 +444,10 @@ fun AppPreviewGrid(
                         MiniAppCluster(
                             apps = remainingApps,
                             iconProvider = iconProvider,
-                            appLauncher = appLauncher
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = animatedVisibilityScope,
+                            clusterKey = clusterKey,
+                            onClick = onExpandCluster ?: {}
                         )
                     }
                 }
@@ -375,17 +498,36 @@ private fun CategoryAppSlot(
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun MiniAppCluster(
     apps: List<LauncherApp>,
     iconProvider: AppIconProvider,
-    appLauncher: AppLauncher
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    clusterKey: String? = null,
+    onClick: () -> Unit
 ) {
     val previewApps = apps.take(4)
+
+    val clusterModifier = if (sharedTransitionScope != null && animatedVisibilityScope != null && clusterKey != null) {
+        with(sharedTransitionScope) {
+            Modifier
+                .sharedElement(
+                    rememberSharedContentState(key = "cluster-$clusterKey"),
+                    animatedVisibilityScope = animatedVisibilityScope
+                )
+        }
+    } else {
+        Modifier
+    }
 
     Column(
         modifier = Modifier
             .aspectRatio(1f)
+            .then(clusterModifier)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
             .padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -396,14 +538,12 @@ private fun MiniAppCluster(
             MiniAppIcon(
                 app = previewApps.getOrNull(0),
                 iconProvider = iconProvider,
-                appLauncher = appLauncher,
                 modifier = Modifier.weight(1f)
             )
 
             MiniAppIcon(
                 app = previewApps.getOrNull(1),
                 iconProvider = iconProvider,
-                appLauncher = appLauncher,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -415,14 +555,12 @@ private fun MiniAppCluster(
             MiniAppIcon(
                 app = previewApps.getOrNull(2),
                 iconProvider = iconProvider,
-                appLauncher = appLauncher,
                 modifier = Modifier.weight(1f)
             )
 
             MiniAppIcon(
                 app = previewApps.getOrNull(3),
                 iconProvider = iconProvider,
-                appLauncher = appLauncher,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -433,7 +571,6 @@ private fun MiniAppCluster(
 private fun MiniAppIcon(
     app: LauncherApp?,
     iconProvider: AppIconProvider,
-    appLauncher: AppLauncher,
     modifier: Modifier = Modifier
 ) {
     if (app == null) {
@@ -453,10 +590,7 @@ private fun MiniAppIcon(
     }
 
     Box(
-        modifier = modifier
-            .clickable {
-                appLauncher.launch(app)
-            },
+        modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
         Image(
@@ -464,5 +598,104 @@ private fun MiniAppIcon(
             contentDescription = app.label,
             modifier = Modifier.fillMaxSize()
         )
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun AppFolderOverlay(
+    title: String,
+    apps: List<LauncherApp>,
+    transitionKey: String,
+    iconProvider: AppIconProvider,
+    appLauncher: AppLauncher,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    onDismiss: () -> Unit
+) {
+    BackHandler(onBack = onDismiss)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.4f))
+            .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.Center
+    ) {
+        with(sharedTransitionScope) {
+            Column(
+                modifier = Modifier
+                    .padding(24.dp)
+                    .sharedElement(
+                        rememberSharedContentState(key = "cluster-$transitionKey"),
+                        animatedVisibilityScope = animatedVisibilityScope
+                    )
+                    .background(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(28.dp)
+                    )
+                    .clickable(enabled = false) { } // Prevent dismiss on click inside
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.Bold
+                    ),
+                    modifier = Modifier.padding(bottom = 20.dp)
+                )
+
+                val appsPerPage = 16
+                val pageCount = (apps.size + appsPerPage - 1) / appsPerPage
+
+                if (pageCount > 1) {
+                    val pagerState = rememberPagerState(pageCount = { pageCount })
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.6f)
+                    ) { page ->
+                        val pageApps = apps.drop(page * appsPerPage).take(appsPerPage)
+                        FolderPageGrid(
+                            apps = pageApps,
+                            iconProvider = iconProvider,
+                            appLauncher = appLauncher
+                        )
+                    }
+                } else {
+                    Box(modifier = Modifier.fillMaxHeight(0.6f)) {
+                        FolderPageGrid(
+                            apps = apps,
+                            iconProvider = iconProvider,
+                            appLauncher = appLauncher
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderPageGrid(
+    apps: List<LauncherApp>,
+    iconProvider: AppIconProvider,
+    appLauncher: AppLauncher
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(4),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        items(apps) { app ->
+            AppGridItem(
+                app = app,
+                iconProvider = iconProvider,
+                onClick = { appLauncher.launch(app) }
+            )
+        }
     }
 }
