@@ -51,7 +51,7 @@ fun AppLibraryPage(
     onEnableUsageAccess: () -> Unit
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Adaptive(minSize = 180.dp),
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(
@@ -199,11 +199,6 @@ fun AppCollectionCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                color =
-                    MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(20.dp)
-            )
             .padding(12.dp)
     ) {
         Text(
@@ -219,7 +214,12 @@ fun AppCollectionCard(
         AppPreviewGrid(
             apps = apps,
             iconProvider = iconProvider,
-            appLauncher = appLauncher
+            appLauncher = appLauncher,
+            modifier = Modifier.background(
+                color =
+                    MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(20.dp)
+            )
         )
     }
 }
@@ -233,10 +233,6 @@ fun AppCategoryCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(20.dp)
-            )
             .padding(12.dp)
     ) {
         Text(
@@ -253,7 +249,12 @@ fun AppCategoryCard(
         AppPreviewGrid(
             apps = group.apps,
             iconProvider = iconProvider,
-            appLauncher = appLauncher
+            appLauncher = appLauncher,
+            modifier = Modifier.background(
+                color =
+                    MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(20.dp)
+            )
         )
     }
 }
@@ -262,13 +263,15 @@ fun AppCategoryCard(
 fun AppPreviewGrid(
     apps: List<LauncherApp>,
     iconProvider: AppIconProvider,
-    appLauncher: AppLauncher
+    appLauncher: AppLauncher,
+    modifier: Modifier = Modifier
 ) {
     val primaryApps = apps.take(3)
     val remainingApps = apps.drop(3)
 
     Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

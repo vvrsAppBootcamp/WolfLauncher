@@ -7,6 +7,7 @@ data class AppUsage(
 
 interface UsageRepository {
     fun hasUsageAccess(): Boolean
+    fun getLauncherPackageName(): String
 
     suspend fun getRecentlyUsedApps(
         sinceMillis: Long

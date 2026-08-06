@@ -1,5 +1,6 @@
 package me.vvr3ddy.wolflauncher.ui.launcher
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,10 +31,9 @@ class LauncherViewModel(
         const val RECENT_INSTALL_WINDOW_MS =
             14L * 24 * 60 * 60 * 1000
 
-        // Apps used in the last half of day -
-        // we could update this to more dynamic time of day approach
+        // Apps used in the last 24 hours for queryEvents reliability
         const val RECENT_USAGE_WINDOW_MS =
-            0.5 * 24 * 60 * 60 * 1000
+            24L * 60 * 60 * 1000
     }
 
     init {
@@ -41,12 +41,15 @@ class LauncherViewModel(
     }
 
     fun loadApps() {
+        Log.i("WolfVM", "loadApps() called")
         viewModelScope.launch {
             runCatching {
                 val apps = appRepository.getInstalledApps()
                     .sortedBy { app ->
                         app.label.lowercase()
                     }
+                Log.d("WolfVM", "Total installed apps: ${apps.size}")
+
                 val categoryGroups = apps
                     .groupBy { app ->
                         categoryClassifier.classify(app)
@@ -72,17 +75,22 @@ class LauncherViewModel(
 
                 val recentlyUsed = if (hasUsageAccess) {
                     val usage = usageRepository.getRecentlyUsedApps(
-                        sinceMillis = now - RECENT_USAGE_WINDOW_MS.toLong()
+                        sinceMillis = now - RECENT_USAGE_WINDOW_MS
                     )
 
                     val appsByPackage = apps.groupBy { it.packageName }
+                    val launcherPackage = usageRepository.getLauncherPackageName()
 
-                    usage.flatMap { appUsage ->
+                    val matched = usage.flatMap { appUsage ->
                         appsByPackage[appUsage.packageName].orEmpty()
                     }.filterNot {
-                        it.packageName == "me.vvr3ddy.wolflauncher"
+                        it.packageName == launcherPackage
                     }.take(8)
+
+                    Log.i("WolfVM", "Matched ${matched.size} recently used apps")
+                    matched
                 } else {
+                    Log.i("WolfVM", "No usage access, showing prompt")
                     emptyList()
                 }
 
@@ -98,6 +106,7 @@ class LauncherViewModel(
                     )
                 }
             }.onFailure { throwable ->
+                Log.e("WolfVM", "Error loading apps", throwable)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
