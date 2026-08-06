@@ -69,7 +69,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -97,6 +99,7 @@ data class FolderState(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppLibraryPage(
+    isDarkWallpaper: Boolean,
     groups: List<AppCategoryGroup>,
     recentlyInstalled: List<LauncherApp>,
     recentlyUsed: List<LauncherApp>,
@@ -118,6 +121,7 @@ fun AppLibraryPage(
         ) { targetFolder ->
             if (targetFolder == null) {
                 MainLibraryGrid(
+                    isDarkWallpaper = isDarkWallpaper,
                     groups = groups,
                     recentlyInstalled = recentlyInstalled,
                     recentlyUsed = recentlyUsed,
@@ -148,6 +152,7 @@ fun AppLibraryPage(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun MainLibraryGrid(
+    isDarkWallpaper: Boolean,
     groups: List<AppCategoryGroup>,
     recentlyInstalled: List<LauncherApp>,
     recentlyUsed: List<LauncherApp>,
@@ -177,6 +182,7 @@ private fun MainLibraryGrid(
             if (hasUsageAccess) {
                 AppCollectionCard(
                     title = "Recently Used",
+                    isDarkWallpaper = isDarkWallpaper,
                     apps = recentlyUsed,
                     iconProvider = iconProvider,
                     appLauncher = appLauncher,
@@ -188,6 +194,7 @@ private fun MainLibraryGrid(
                 )
             } else {
                 UsageAccessPrompt(
+                    isDarkWallpaper = isDarkWallpaper,
                     onEnableClick = onEnableUsageAccess
                 )
             }
@@ -199,6 +206,7 @@ private fun MainLibraryGrid(
             ) {
                 AppCollectionCard(
                     title = "Recently Added",
+                    isDarkWallpaper = isDarkWallpaper,
                     apps = recentlyInstalled,
                     iconProvider = iconProvider,
                     appLauncher = appLauncher,
@@ -219,6 +227,7 @@ private fun MainLibraryGrid(
         ) { group ->
             AppCategoryCard(
                 group = group,
+                isDarkWallpaper = isDarkWallpaper,
                 iconProvider = iconProvider,
                 appLauncher = appLauncher,
                 sharedTransitionScope = sharedTransitionScope,
@@ -236,13 +245,14 @@ private fun MainLibraryGrid(
 
 @Composable
 fun UsageAccessPrompt(
+    isDarkWallpaper: Boolean,
     onEnableClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                 shape = RoundedCornerShape(20.dp)
             )
             .padding(12.dp),
@@ -251,6 +261,7 @@ fun UsageAccessPrompt(
     ) {
         Text(
             text = "Recently Used",
+            color = if (isDarkWallpaper) Color.White else Color.Black,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.fillMaxWidth()
         )
@@ -259,6 +270,7 @@ fun UsageAccessPrompt(
 
         Text(
             text = "Enable Usage Access to show recently used apps",
+            color = if (isDarkWallpaper) Color.White.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.8f),
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 4.dp)
@@ -284,6 +296,7 @@ fun UsageAccessPrompt(
 fun AppGridItem(
     app: LauncherApp,
     iconProvider: AppIconProvider,
+    isDarkWallpaper: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -295,6 +308,9 @@ fun AppGridItem(
             .asImageBitmap()
             .let(::BitmapPainter)
     }
+
+    val textColor = if (isDarkWallpaper) Color.White else Color.Black
+    val shadowColor = if (isDarkWallpaper) Color.Black.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.5f)
 
     Column(
         modifier = modifier.combinedClickable(
@@ -316,6 +332,14 @@ fun AppGridItem(
 
         Text(
             text = app.label,
+            color = textColor,
+            style = MaterialTheme.typography.bodySmall.copy(
+                shadow = Shadow(
+                    color = shadowColor,
+                    offset = Offset(1f, 1f),
+                    blurRadius = 3f
+                )
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -326,6 +350,7 @@ fun AppGridItem(
 @Composable
 fun AppCollectionCard(
     title: String,
+    isDarkWallpaper: Boolean,
     apps: List<LauncherApp>,
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher,
@@ -340,6 +365,7 @@ fun AppCollectionCard(
     ) {
         Text(
             text = title,
+            color = if (isDarkWallpaper) Color.White else Color.Black,
             style =
                 MaterialTheme.typography.titleMedium
         )
@@ -358,7 +384,7 @@ fun AppCollectionCard(
             clusterKey = title,
             modifier = Modifier.background(
                 color =
-                    MaterialTheme.colorScheme.surfaceVariant,
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                 shape = RoundedCornerShape(20.dp)
             )
         )
@@ -369,6 +395,7 @@ fun AppCollectionCard(
 @Composable
 fun AppCategoryCard(
     group: AppCategoryGroup,
+    isDarkWallpaper: Boolean,
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher,
     sharedTransitionScope: SharedTransitionScope,
@@ -384,6 +411,7 @@ fun AppCategoryCard(
             text = group.category.name
                 .lowercase()
                 .replaceFirstChar { it.uppercase() },
+            color = if (isDarkWallpaper) Color.White else Color.Black,
             style = MaterialTheme.typography.titleMedium
         )
 
@@ -401,7 +429,7 @@ fun AppCategoryCard(
             clusterKey = group.category.name,
             modifier = Modifier.background(
                 color =
-                    MaterialTheme.colorScheme.surfaceVariant,
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                 shape = RoundedCornerShape(20.dp)
             )
         )
@@ -688,7 +716,7 @@ fun AppFolderOverlay(
                         animatedVisibilityScope = animatedVisibilityScope
                     )
                     .background(
-                        color = MaterialTheme.colorScheme.surface,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
                         shape = RoundedCornerShape(28.dp)
                     )
                     .clickable(enabled = false) { } // Prevent dismiss on click inside
@@ -696,6 +724,7 @@ fun AppFolderOverlay(
             ) {
                 Text(
                     text = title,
+                    color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.headlineSmall.copy(
                         fontWeight = FontWeight.Bold
                     ),
@@ -895,6 +924,7 @@ private fun FolderPageGrid(
                 AppGridItem(
                     app = app,
                     iconProvider = iconProvider,
+                    isDarkWallpaper = false, // Folders have opaque background, use dark text for contrast
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { appLauncher.launch(app) },
                     onLongClick = {

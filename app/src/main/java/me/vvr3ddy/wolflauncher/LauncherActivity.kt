@@ -5,9 +5,14 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import me.vvr3ddy.wolflauncher.data.AndroidAppIconProvider
 import me.vvr3ddy.wolflauncher.data.AndroidAppLauncher
 import me.vvr3ddy.wolflauncher.data.AndroidAppRepository
@@ -16,6 +21,7 @@ import me.vvr3ddy.wolflauncher.data.AppCategoryClassifier
 import me.vvr3ddy.wolflauncher.ui.launcher.LauncherScreen
 import me.vvr3ddy.wolflauncher.ui.launcher.LauncherViewModel
 import me.vvr3ddy.wolflauncher.ui.launcher.LauncherViewModelFactory
+import me.vvr3ddy.wolflauncher.ui.theme.WolfLauncherTheme
 import kotlin.jvm.java
 
 class LauncherActivity : ComponentActivity() {
@@ -64,17 +70,26 @@ class LauncherActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        window.setBackgroundDrawableResource(android.R.color.transparent)
         requestHomeRoleIfNeeded()
         setContent {
-            LauncherScreen(
-                viewModel = viewModel,
-                iconProvider = appIconProvider,
-                appLauncher = appLauncher,
-                onEnableUsageAccess = {
-                    openUsageAccessSettings()
+            WolfLauncherTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = Color.Transparent
+                ) {
+                    LauncherScreen(
+                        viewModel = viewModel,
+                        iconProvider = appIconProvider,
+                        appLauncher = appLauncher,
+                        onEnableUsageAccess = {
+                            openUsageAccessSettings()
+                        }
+                    )
                 }
-            )
+            }
         }
     }
 
