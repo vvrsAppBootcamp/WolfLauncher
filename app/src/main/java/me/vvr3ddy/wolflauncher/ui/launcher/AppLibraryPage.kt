@@ -20,7 +20,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +31,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -83,15 +87,14 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -192,9 +195,9 @@ private fun MainLibraryGrid(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(
-                WindowInsets.safeDrawing
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
             ),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(top = 16.dp, start = 16.dp, end = 16.dp, bottom = 160.dp),
         horizontalArrangement =
             Arrangement.spacedBy(12.dp),
         verticalArrangement =
@@ -268,9 +271,7 @@ private fun MainLibraryGrid(
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = animatedVisibilityScope,
                 onExpand = { 
-                    val title = group.category.name
-                        .lowercase()
-                        .replaceFirstChar { it.uppercase() }
+                    val title = group.category.name.uppercase()
                     onExpandFolder(FolderState(title, group.apps, group.category.name))
                 }
             )
@@ -317,7 +318,7 @@ fun DrawerSearchBar(
                 }
             }
         },
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(percent = 50),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = Color.Transparent,
             unfocusedContainerColor = Color.Transparent,
@@ -466,17 +467,6 @@ fun AppCollectionCard(
             .fillMaxWidth()
             .padding(12.dp)
     ) {
-        Text(
-            text = title,
-            color = if (isDarkWallpaper) Color.White else Color.Black,
-            style =
-                MaterialTheme.typography.titleMedium
-        )
-
-        Spacer(
-            modifier = Modifier.height(12.dp)
-        )
-
         AppPreviewGrid(
             apps = apps,
             iconProvider = iconProvider,
@@ -491,6 +481,21 @@ fun AppCollectionCard(
                 shape = RoundedCornerShape(20.dp)
             )
         )
+
+        Spacer(
+            modifier = Modifier.height(12.dp)
+        )
+        Row(
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = title,
+                color = if (isDarkWallpaper) Color.White else Color.Black,
+                style =
+                    MaterialTheme.typography.titleMedium
+            )
+        }
     }
 }
 
@@ -510,17 +515,6 @@ fun AppCategoryCard(
             .fillMaxWidth()
             .padding(12.dp)
     ) {
-        Text(
-            text = group.category.name
-                .lowercase()
-                .replaceFirstChar { it.uppercase() },
-            color = if (isDarkWallpaper) Color.White else Color.Black,
-            style = MaterialTheme.typography.titleMedium
-        )
-
-        Spacer(
-            modifier = Modifier.height(12.dp)
-        )
 
         AppPreviewGrid(
             apps = group.apps,
@@ -536,6 +530,20 @@ fun AppCategoryCard(
                 shape = RoundedCornerShape(20.dp)
             )
         )
+        Spacer(
+            modifier = Modifier.height(12.dp)
+        )
+        Row(
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = group.category.name.uppercase(),
+                color = if (isDarkWallpaper) Color.White else Color.Black,
+                style =
+                    MaterialTheme.typography.titleMedium
+            )
+        }
     }
 }
 
@@ -648,17 +656,22 @@ private fun CategoryAppSlot(
             .let(::BitmapPainter)
     }
 
+    val density = LocalDensity.current
+    val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
+
     var showMenu by remember { mutableStateOf(false) }
     var shortcuts by remember { mutableStateOf(emptyList<AppShortcut>()) }
+    var widgets by remember { mutableStateOf(emptyList<android.appwidget.AppWidgetProviderInfo>()) }
     var isAbove by remember { mutableStateOf(true) }
+    var boxHeightPx by remember { mutableStateOf(0) }
 
     Box(
         modifier = modifier
             .aspectRatio(1f)
             .onGloballyPositioned { coords ->
+                boxHeightPx = coords.size.height
                 val windowY = coords.positionInWindow().y
-                val screenHeight = coords.parentLayoutCoordinates?.size?.height ?: 2000
-                isAbove = windowY > (screenHeight / 2)
+                isAbove = windowY > (screenHeightPx / 2)
             }
             .clip(androidx.compose.foundation.shape.CircleShape)
             .combinedClickable(
@@ -667,6 +680,7 @@ private fun CategoryAppSlot(
                 },
                 onLongClick = {
                     shortcuts = appLauncher.getShortcuts(app)
+                    widgets = appLauncher.getWidgetsForApp(app.packageName)
                     showMenu = true
                 }
             ),
@@ -681,7 +695,9 @@ private fun CategoryAppSlot(
         CompactAppContextMenu(
             expanded = showMenu,
             shortcuts = shortcuts,
+            widgets = widgets,
             isAbove = isAbove,
+            boxHeightPx = boxHeightPx,
             onDismiss = { showMenu = false },
             onShortcutClick = { shortcut ->
                 appLauncher.launchShortcut(app, shortcut.id)
@@ -881,30 +897,24 @@ fun AppFolderOverlay(
 fun CompactAppContextMenu(
     expanded: Boolean,
     shortcuts: List<AppShortcut>,
+    widgets: List<android.appwidget.AppWidgetProviderInfo> = emptyList(),
     isAbove: Boolean,
+    boxHeightPx: Int,
     onDismiss: () -> Unit,
     onShortcutClick: (AppShortcut) -> Unit,
+    onWidgetClick: (android.appwidget.AppWidgetProviderInfo) -> Unit = {},
     onAppInfo: () -> Unit,
     onUninstall: () -> Unit
 ) {
     if (expanded) {
         val transformOrigin = if (isAbove) TransformOrigin(0.5f, 1f) else TransformOrigin(0.5f, 0f)
-        val alignment = if (isAbove) Alignment.TopCenter else Alignment.BottomCenter
-        var menuSize by remember { mutableStateOf(IntSize.Zero) }
-        
-        // If above, offset by full height upwards. If below, offset by 0 (Popup TopCenter anchors to Box BottomCenter)
-        // Wait, if alignment is BottomCenter, Popup bottom is at parent bottom. 
-        // Let's use TopCenter alignment consistently and just vary the offset.
-        
-        val yOffsetPx = if (isAbove) {
-            -(menuSize.height + 20) // 20px gap
-        } else {
-            20 // 20px gap below
-        }
+
+        val alignment = if (isAbove) Alignment.BottomCenter else Alignment.TopCenter
+        val yOffsetPx = if (isAbove) -(boxHeightPx + 20) else (boxHeightPx + 20)
 
         Popup(
             onDismissRequest = onDismiss,
-            alignment = Alignment.TopCenter,
+            alignment = alignment,
             offset = IntOffset(0, yOffsetPx),
             properties = PopupProperties(focusable = true)
         ) {
@@ -929,9 +939,8 @@ fun CompactAppContextMenu(
                     tonalElevation = 6.dp,
                     shadowElevation = 8.dp,
                     modifier = Modifier
-                        .width(IntrinsicSize.Max)
-                        .padding(vertical = 8.dp)
-                        .onSizeChanged { menuSize = it }
+                        .widthIn(min = 200.dp)
+                        .padding(vertical = 10.dp)
                 ) {
                     Column(modifier = Modifier.width(IntrinsicSize.Max)) {
                         if (shortcuts.isNotEmpty()) {
@@ -943,7 +952,7 @@ fun CompactAppContextMenu(
                                             Image(
                                                 painter = BitmapPainter(icon.toBitmap().asImageBitmap()),
                                                 contentDescription = null,
-                                                modifier = Modifier.size(20.dp)
+                                                modifier = Modifier.size(24.dp)
                                             )
                                         }
                                     },
@@ -953,6 +962,62 @@ fun CompactAppContextMenu(
                                     }
                                 )
                             }
+                        }
+
+                        if (widgets.isNotEmpty()) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 4.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+                            
+                            val context = androidx.compose.ui.platform.LocalContext.current
+                            
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                widgets.forEach { widget ->
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier
+                                            .width(72.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                onWidgetClick(widget)
+                                                onDismiss()
+                                            }
+                                            .padding(4.dp)
+                                    ) {
+                                        val preview = widget.loadPreviewImage(context, 0)
+                                        if (preview != null) {
+                                            Image(
+                                                painter = BitmapPainter(preview.toBitmap().asImageBitmap()),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(4.dp))
+                                            )
+                                        } else {
+                                            val icon = widget.loadIcon(context, 0)
+                                            Image(
+                                                painter = BitmapPainter(icon.toBitmap().asImageBitmap()),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(48.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "${widget.minWidth / 70}x${widget.minHeight / 70}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (shortcuts.isNotEmpty() || widgets.isNotEmpty()) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(vertical = 4.dp),
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
@@ -961,12 +1026,12 @@ fun CompactAppContextMenu(
 
                         CompactMenuItem(
                             text = "Add to Home",
-                            icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                            icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp)) },
                             onClick = { onDismiss() }
                         )
                         CompactMenuItem(
                             text = "Pause App",
-                            icon = { Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                            icon = { Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(24.dp)) },
                             onClick = { onDismiss() }
                         )
 
@@ -977,7 +1042,7 @@ fun CompactAppContextMenu(
 
                         CompactMenuItem(
                             text = "App Info",
-                            icon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                            icon = { Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(24.dp)) },
                             onClick = {
                                 onAppInfo()
                                 onDismiss()
@@ -989,7 +1054,7 @@ fun CompactAppContextMenu(
                                 Icon(
                                     Icons.Default.Delete,
                                     contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(24.dp),
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             },
@@ -1014,24 +1079,24 @@ fun CompactMenuItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(48.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(),
                 onClick = onClick
             )
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         if (icon != null) {
-            Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                 icon()
             }
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.bodyLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -1044,6 +1109,9 @@ private fun FolderPageGrid(
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher
 ) {
+    val density = LocalDensity.current
+    val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
+
     LazyVerticalGrid(
         columns = GridCells.Fixed(4),
         horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
@@ -1054,12 +1122,15 @@ private fun FolderPageGrid(
             var showMenu by remember { mutableStateOf(false) }
             var shortcuts by remember { mutableStateOf(emptyList<AppShortcut>()) }
             var isAbove by remember { mutableStateOf(true) }
+            var boxHeightPx by remember { mutableStateOf(0) }
 
             Box(modifier = Modifier.onGloballyPositioned { coords ->
+                boxHeightPx = coords.size.height
                 val windowY = coords.positionInWindow().y
-                val screenHeight = coords.parentLayoutCoordinates?.size?.height ?: 2000
-                isAbove = windowY > (screenHeight / 2)
+                isAbove = windowY > (screenHeightPx / 2)
             }) {
+                var widgets by remember { mutableStateOf(emptyList<android.appwidget.AppWidgetProviderInfo>()) }
+                
                 AppGridItem(
                     app = app,
                     iconProvider = iconProvider,
@@ -1069,6 +1140,7 @@ private fun FolderPageGrid(
                     onClick = { appLauncher.launch(app) },
                     onLongClick = {
                         shortcuts = appLauncher.getShortcuts(app)
+                        widgets = appLauncher.getWidgetsForApp(app.packageName)
                         showMenu = true
                     }
                 )
@@ -1076,7 +1148,9 @@ private fun FolderPageGrid(
                 CompactAppContextMenu(
                     expanded = showMenu,
                     shortcuts = shortcuts,
+                    widgets = widgets,
                     isAbove = isAbove,
+                    boxHeightPx = boxHeightPx,
                     onDismiss = { showMenu = false },
                     onShortcutClick = { shortcut ->
                         appLauncher.launchShortcut(app, shortcut.id)

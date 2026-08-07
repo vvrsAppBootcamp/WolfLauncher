@@ -14,6 +14,9 @@ interface AppLauncher {
     fun getShortcuts(app: LauncherApp): List<AppShortcut>
     fun launchShortcut(app: LauncherApp, shortcutId: String)
     fun launchSearch(): Boolean
+    fun configureWidget(appWidgetId: Int)
+    fun openNotifications()
+    fun getWidgetsForApp(packageName: String): List<android.appwidget.AppWidgetProviderInfo>
 }
 
 class AndroidAppLauncher(
@@ -94,6 +97,26 @@ class AndroidAppLauncher(
         } catch (e: Exception) {
             false
         }
+    }
+
+    override fun configureWidget(appWidgetId: Int) {
+        // This is now handled by LauncherActivity via startAppWidgetConfigureActivityForResult
+    }
+
+    override fun openNotifications() {
+        try {
+            val service = context.getSystemService("statusbar")
+            val statusbarManager = Class.forName("android.app.StatusBarManager")
+            val expand = statusbarManager.getMethod("expandNotificationsPanel")
+            expand.invoke(service)
+        } catch (e: Exception) {
+            // Fallback for devices where reflection might fail or permission is missing
+        }
+    }
+
+    override fun getWidgetsForApp(packageName: String): List<android.appwidget.AppWidgetProviderInfo> {
+        val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(context)
+        return appWidgetManager.installedProviders.filter { it.provider.packageName == packageName }
     }
 }
 

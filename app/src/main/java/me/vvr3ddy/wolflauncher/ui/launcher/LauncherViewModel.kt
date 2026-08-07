@@ -3,8 +3,11 @@ package me.vvr3ddy.wolflauncher.ui.launcher
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -12,15 +15,24 @@ import me.vvr3ddy.wolflauncher.data.AppCategoryClassifier
 import me.vvr3ddy.wolflauncher.data.AppRepository
 import me.vvr3ddy.wolflauncher.data.SettingsRepository
 import me.vvr3ddy.wolflauncher.data.UsageRepository
-import me.vvr3ddy.wolflauncher.domain.DockStyle
+import me.vvr3ddy.wolflauncher.data.WidgetHostManager
+import me.vvr3ddy.wolflauncher.data.WidgetRepository
+import me.vvr3ddy.wolflauncher.domain.HomeWidget
 import me.vvr3ddy.wolflauncher.domain.LauncherApp
 import me.vvr3ddy.wolflauncher.ui.library.AppCategoryGroup
+
+sealed class LauncherUiEvent {
+    data class ShowToast(val message: String) : LauncherUiEvent()
+    object ScrollToHome : LauncherUiEvent()
+}
 
 class LauncherViewModel(
     private val appRepository: AppRepository,
     private val categoryClassifier: AppCategoryClassifier,
     private val usageRepository: UsageRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val widgetRepository: WidgetRepository,
+    val widgetHostManager: WidgetHostManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -29,6 +41,9 @@ class LauncherViewModel(
 
     val uiState: StateFlow<LauncherUiState> =
         _uiState.asStateFlow()
+
+    private val _uiEvents = MutableSharedFlow<LauncherUiEvent>()
+    val uiEvents: SharedFlow<LauncherUiEvent> = _uiEvents.asSharedFlow()
 
     private companion object {
         // Apps Installed in the last 14 days count as recently installed
@@ -43,6 +58,15 @@ class LauncherViewModel(
     init {
         loadApps()
         observeSettings()
+        observeWidgets()
+    }
+
+    private fun observeWidgets() {
+        viewModelScope.launch {
+            widgetRepository.getAllWidgets().collect { widgets ->
+                _uiState.update { it.copy(widgets = widgets) }
+            }
+        }
     }
 
     private fun observeSettings() {
@@ -160,6 +184,33 @@ class LauncherViewModel(
         }
     }
 
+    fun onAppLaunched(app: LauncherApp) {
+        _uiState.update { it.copy(currentlyOpenApp = app) }
+        viewModelScope.launch {
+            _uiEvents.emit(LauncherUiEvent.ScrollToHome)
+        }
+    }
+
+    fun onReturnedHome() {
+        _uiState.update { state ->
+            val app = state.currentlyOpenApp
+            if (app != null) {
+                // At most 2 such apps, last minimized and last second minimized.
+                // Filter out apps already in the dock.
+                val newList = (listOf(app) + state.minimizedApps)
+                    .filterNot { minimized -> state.dockApps.any { it.packageName == minimized.packageName } }
+                    .distinctBy { it.packageName }
+                    .take(2)
+                state.copy(
+                    minimizedApps = newList,
+                    currentlyOpenApp = null
+                )
+            } else {
+                state
+            }
+        }
+    }
+
     private fun findDefaultDockApps(allApps: List<LauncherApp>): List<LauncherApp> {
         val result = mutableListOf<LauncherApp>()
         
@@ -178,12 +229,62 @@ class LauncherViewModel(
         return result.take(4)
     }
 
-    fun cycleDockStyle() {
+
+    fun addWidget(appWidgetId: Int, cellX: Int, cellY: Int, spanX: Int, spanY: Int, pageIndex: Int = 0) {
         viewModelScope.launch {
-            val current = _uiState.value.dockStyle
-            val styles = DockStyle.values()
-            val next = styles[(current.ordinal + 1) % styles.size]
-            settingsRepository.setDockStyle(next)
+            val isOccupied = _uiState.value.widgets.any { 
+                it.pageIndex == pageIndex && 
+                it.cellX < cellX + spanX && it.cellX + it.spanX > cellX &&
+                it.cellY < cellY + spanY && it.cellY + it.spanY > cellY
+            }
+            
+            if (isOccupied) {
+                _uiEvents.emit(LauncherUiEvent.ShowToast("Not enough space to add widget"))
+                widgetHostManager.deleteWidgetId(appWidgetId)
+                return@launch
+            }
+
+            val widget = HomeWidget(
+                appWidgetId = appWidgetId,
+                cellX = cellX,
+                cellY = cellY,
+                spanX = spanX,
+                spanY = spanY,
+                pageIndex = pageIndex
+            )
+            widgetRepository.addWidget(widget)
+        }
+    }
+
+    fun updateWidget(widget: HomeWidget) {
+        viewModelScope.launch {
+            val isOccupied = _uiState.value.widgets.any { 
+                it.id != widget.id &&
+                it.pageIndex == widget.pageIndex && 
+                it.cellX < widget.cellX + widget.spanX && it.cellX + it.spanX > widget.cellX &&
+                it.cellY < widget.cellY + widget.spanY && it.cellY + it.spanY > widget.cellY
+            }
+            
+            if (!isOccupied) {
+                widgetRepository.updateWidget(widget)
+            }
+        }
+    }
+
+    fun clearMinimizedApps() {
+        _uiState.update { it.copy(minimizedApps = emptyList(), currentlyOpenApp = null) }
+    }
+
+    fun removeWidget(widget: HomeWidget) {
+        viewModelScope.launch {
+            widgetRepository.deleteWidget(widget)
+            widgetHostManager.deleteWidgetId(widget.appWidgetId)
+        }
+    }
+
+    fun requestScrollToHome() {
+        viewModelScope.launch {
+            _uiEvents.emit(LauncherUiEvent.ScrollToHome)
         }
     }
 }

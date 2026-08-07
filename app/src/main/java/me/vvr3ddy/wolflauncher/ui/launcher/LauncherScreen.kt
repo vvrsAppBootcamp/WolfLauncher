@@ -29,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -53,7 +52,9 @@ fun LauncherScreen(
     viewModel: LauncherViewModel,
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher,
-    onEnableUsageAccess: () -> Unit
+    onEnableUsageAccess: () -> Unit,
+    onPickWidget: (Int, Int) -> Unit,
+    onConfigureWidget: (Int) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(
@@ -98,6 +99,38 @@ fun LauncherScreen(
         }
     }
 
+    LaunchedEffect(viewModel) {
+        viewModel.uiEvents.collect { event ->
+            if (event is LauncherUiEvent.ScrollToHome) {
+                pagerState.scrollToPage(0)
+            }
+        }
+    }
+
+    val wrappedAppLauncher = remember(appLauncher, viewModel) {
+        object : AppLauncher {
+            override fun launch(app: LauncherApp) {
+                viewModel.onAppLaunched(app)
+                viewModel.onSearchQueryChanged("")
+                appLauncher.launch(app)
+            }
+
+            override fun launchShortcut(app: LauncherApp, shortcutId: String) {
+                viewModel.onAppLaunched(app)
+                viewModel.onSearchQueryChanged("")
+                appLauncher.launchShortcut(app, shortcutId)
+            }
+
+            override fun openAppInfo(app: LauncherApp) = appLauncher.openAppInfo(app)
+            override fun uninstallApp(app: LauncherApp) = appLauncher.uninstallApp(app)
+            override fun getShortcuts(app: LauncherApp) = appLauncher.getShortcuts(app)
+            override fun launchSearch() = appLauncher.launchSearch()
+            override fun configureWidget(appWidgetId: Int) = appLauncher.configureWidget(appWidgetId)
+            override fun openNotifications() = appLauncher.openNotifications()
+            override fun getWidgetsForApp(packageName: String) = appLauncher.getWidgetsForApp(packageName)
+        }
+    }
+
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -131,18 +164,23 @@ fun LauncherScreen(
                 LauncherPager(
                     pagerState = pagerState,
                     isDarkWallpaper = isDarkWallpaper,
+                    widgets = uiState.widgets,
+                    widgetHostManager = viewModel.widgetHostManager,
                     searchQuery = uiState.searchQuery,
                     onSearchQueryChanged = viewModel::onSearchQueryChanged,
                     groups = uiState.filteredCategoryGroups,
                     recentlyInstalled = uiState.recentlyInstalled,
                     recentlyUsed = uiState.recentlyUsed,
-                    dockApps = uiState.dockApps,
-                    dockStyle = uiState.dockStyle,
-                    onCycleDockStyle = viewModel::cycleDockStyle,
                     hasUsageAccess = uiState.hasUsageAccess,
                     iconProvider = iconProvider,
-                    appLauncher = appLauncher,
-                    onEnableUsageAccess = onEnableUsageAccess
+                    appLauncher = wrappedAppLauncher,
+                    onEnableUsageAccess = onEnableUsageAccess,
+                    onUpdateWidget = viewModel::updateWidget,
+                    onRemoveWidget = viewModel::removeWidget,
+                    onPickWidget = onPickWidget,
+                    onConfigureWidget = onConfigureWidget,
+                    dockApps = uiState.dockApps,
+                    minimizedApps = uiState.minimizedApps
                 )
             }
         }
@@ -154,18 +192,23 @@ fun LauncherScreen(
 private fun LauncherPager(
     pagerState: androidx.compose.foundation.pager.PagerState,
     isDarkWallpaper: Boolean,
+    widgets: List<me.vvr3ddy.wolflauncher.domain.HomeWidget>,
+    widgetHostManager: me.vvr3ddy.wolflauncher.data.WidgetHostManager,
     searchQuery: String,
     onSearchQueryChanged: (String) -> Unit,
     groups: List<AppCategoryGroup>,
     recentlyInstalled: List<LauncherApp>,
     recentlyUsed: List<LauncherApp>,
-    dockApps: List<LauncherApp>,
-    dockStyle: me.vvr3ddy.wolflauncher.domain.DockStyle,
-    onCycleDockStyle: () -> Unit,
     hasUsageAccess: Boolean,
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher,
-    onEnableUsageAccess: () -> Unit
+    onEnableUsageAccess: () -> Unit,
+    onUpdateWidget: (me.vvr3ddy.wolflauncher.domain.HomeWidget) -> Unit,
+    onRemoveWidget: (me.vvr3ddy.wolflauncher.domain.HomeWidget) -> Unit,
+    onPickWidget: (Int, Int) -> Unit,
+    onConfigureWidget: (Int) -> Unit,
+    dockApps: List<LauncherApp>,
+    minimizedApps: List<LauncherApp>
 ) {
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -185,11 +228,16 @@ private fun LauncherPager(
                 HomePage(
                     pagerState = pagerState,
                     isDarkWallpaper = isDarkWallpaper,
-                    dockApps = dockApps,
-                    dockStyle = dockStyle,
+                    widgets = widgets.filter { it.pageIndex == 0 },
+                    widgetHostManager = widgetHostManager,
                     iconProvider = iconProvider,
                     appLauncher = appLauncher,
-                    onCycleDockStyle = onCycleDockStyle,
+                    onPickWidget = onPickWidget,
+                    onUpdateWidget = onUpdateWidget,
+                    onRemoveWidget = onRemoveWidget,
+                    onConfigureWidget = onConfigureWidget,
+                    dockApps = dockApps,
+                    minimizedApps = minimizedApps,
                     onSearchClick = {
                         if (!appLauncher.launchSearch()) {
                             scope.launch {

@@ -10,8 +10,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.coroutineScope
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -43,15 +48,18 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.launch
 import me.vvr3ddy.wolflauncher.data.AppIconProvider
 import me.vvr3ddy.wolflauncher.data.AppLauncher
 import me.vvr3ddy.wolflauncher.domain.AppShortcut
@@ -65,21 +73,14 @@ import kotlin.math.roundToInt
 @Composable
 fun LauncherDock(
     apps: List<LauncherApp>,
-    style: DockStyle,
+    minimizedApps: List<LauncherApp> = emptyList(),
     iconProvider: AppIconProvider,
     appLauncher: AppLauncher,
-    onCycleStyle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showDockMenu by remember { mutableStateOf(false) }
-    var tapOffset by remember { mutableStateOf(Offset.Zero) }
+    var dockHeightPx by remember { mutableStateOf(0) }
 
-    val surfaceModifier = when (style) {
-        DockStyle.COMPACT -> modifier.padding(16.dp)
-        else -> modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-    }
+    val surfaceModifier = modifier.padding(16.dp)
 
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(modifier = Modifier.wrapContentSize(), contentAlignment = Alignment.TopStart) {
@@ -91,38 +92,26 @@ fun LauncherDock(
                             stiffness = Spring.StiffnessLow
                         )
                     )
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onLongPress = { offset ->
-                                tapOffset = offset
-                                showDockMenu = true
-                            }
-                        )
-                    },
+                    .onSizeChanged { dockHeightPx = it.height },
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                 tonalElevation = 8.dp,
                 shadowElevation = 8.dp
             ) {
-                AnimatedContent(
-                    targetState = style,
-                    label = "dock_content_animation",
-                    transitionSpec = {
-                        fadeIn(animationSpec = spring(stiffness = Spring.StiffnessLow)) togetherWith
-                                fadeOut(animationSpec = spring(stiffness = Spring.StiffnessLow))
-                    }
-                ) { targetStyle ->
-                    val arrangement = when (targetStyle) {
-                        DockStyle.SPREAD -> Arrangement.SpaceEvenly
-                        else -> Arrangement.spacedBy(32.dp, Alignment.CenterHorizontally)
-                    }
+                val totalIcons = apps.size + minimizedApps.size
+                val dynamicSpacing = when {
+                    totalIcons <= 4 -> 24.dp
+                    totalIcons == 5 -> 16.dp
+                    else -> 8.dp
+                }
 
-                    Row(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                        horizontalArrangement = arrangement,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        apps.forEach { app ->
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(dynamicSpacing, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    apps.forEach { app ->
+                        androidx.compose.runtime.key(app.packageName) {
                             DockItem(
                                 app = app,
                                 iconProvider = iconProvider,
@@ -130,54 +119,19 @@ fun LauncherDock(
                             )
                         }
                     }
-                }
-            }
 
-            if (showDockMenu) {
-                var menuSize by remember { mutableStateOf(IntSize.Zero) }
-                Popup(
-                    onDismissRequest = { showDockMenu = false },
-                    alignment = Alignment.TopCenter,
-                    offset = IntOffset(
-                        x = (tapOffset.x - 100).roundToInt().coerceAtLeast(0),
-                        y = -(menuSize.height + 20)
-                    ),
-                    properties = PopupProperties(focusable = true)
-                ) {
-                    AnimatedVisibility(
-                        visible = showDockMenu,
-                        enter = fadeIn(spring(stiffness = Spring.StiffnessLow)) +
-                                scaleIn(
-                                    spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
-                                    initialScale = 0.8f,
-                                    transformOrigin = TransformOrigin(0.5f, 1f)
-                                ),
-                        exit = fadeOut(spring(stiffness = Spring.StiffnessLow)) + 
-                                scaleOut(
-                                    spring(stiffness = Spring.StiffnessLow),
-                                    targetScale = 0.8f, 
-                                    transformOrigin = TransformOrigin(0.5f, 1f)
-                                )
-                    ) {
-                        Surface(
-                            shape = MaterialTheme.shapes.extraLarge,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            tonalElevation = 6.dp,
-                            shadowElevation = 8.dp,
-                            modifier = Modifier
-                                .onSizeChanged { menuSize = it }
-                                .padding(bottom = 8.dp)
-                        ) {
-                            Column(modifier = Modifier.width(IntrinsicSize.Max)) {
-                                CompactMenuItem(
-                                    text = "Cycle Dock Style",
-                                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                    onClick = {
-                                        onCycleStyle()
-                                        showDockMenu = false
-                                    }
-                                )
-                            }
+                    if (apps.isNotEmpty() && minimizedApps.isNotEmpty()) {
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(dynamicSpacing))
+                    }
+
+                    minimizedApps.forEach { app ->
+                        androidx.compose.runtime.key(app.packageName) {
+                            DockItem(
+                                app = app,
+                                iconProvider = iconProvider,
+                                appLauncher = appLauncher,
+                                isMinimized = true
+                            )
                         }
                     }
                 }
@@ -186,12 +140,12 @@ fun LauncherDock(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DockItem(
     app: LauncherApp,
     iconProvider: AppIconProvider,
-    appLauncher: AppLauncher
+    appLauncher: AppLauncher,
+    isMinimized: Boolean = false
 ) {
     val iconPainter = remember(app.componentName, app.user) {
         iconProvider
@@ -202,22 +156,66 @@ private fun DockItem(
     }
 
     var showMenu by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.roundToPx() }
+
     var shortcuts by remember { mutableStateOf(emptyList<AppShortcut>()) }
     var isAbove by remember { mutableStateOf(true) }
+    var boxHeightPx by remember { mutableStateOf(0) }
+
+    val scale = remember { Animatable(if (isMinimized) 1.8f else 1f) }
+    val translationY = remember { Animatable(if (isMinimized) -400f else 0f) }
+
+    LaunchedEffect(app.packageName) {
+        if (isMinimized) {
+            coroutineScope {
+                launch {
+                    scale.animateTo(
+                        targetValue = 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessLow
+                        )
+                    )
+                }
+                launch {
+                    translationY.animateTo(
+                        targetValue = 0f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessLow
+                        )
+                    )
+                }
+            }
+        }
+    }
 
     Box(modifier = Modifier
         .onGloballyPositioned { coords ->
+            boxHeightPx = coords.size.height
             val windowY = coords.positionInWindow().y
-            val screenHeight = coords.parentLayoutCoordinates?.size?.height ?: 2000
-            isAbove = windowY > (screenHeight / 2)
+            isAbove = windowY > (screenHeightPx / 2)
+        }
+        .graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+            this.translationY = translationY.value
         }
         .clip(CircleShape)
+        .then(
+            if (isMinimized) {
+                Modifier.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), CircleShape)
+            } else Modifier
+        )
     ) {
         Image(
             painter = iconPainter,
             contentDescription = app.label,
             modifier = Modifier
-                .size(48.dp)
+                .size(42.dp)
+                .padding(if (isMinimized) 2.dp else 0.dp)
                 .combinedClickable(
                     onClick = { appLauncher.launch(app) },
                     onLongClick = {
@@ -231,6 +229,7 @@ private fun DockItem(
             expanded = showMenu,
             shortcuts = shortcuts,
             isAbove = isAbove,
+            boxHeightPx = boxHeightPx,
             onDismiss = { showMenu = false },
             onShortcutClick = { shortcut ->
                 appLauncher.launchShortcut(app, shortcut.id)
